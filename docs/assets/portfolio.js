@@ -1,9 +1,9 @@
 // 持股試算的計算與存取：預估費用、打到停損的風險、產業集中度、賣出與已實現損益。
-// 畫面在 portfolio.html。資料先存在瀏覽器，key 與舊版相同，舊持股不用轉換。
+// 畫面在 portfolio.html。沒登入時存在瀏覽器（key 與舊版相同，舊持股不用轉換），登入後存到帳號。
 (function (root) {
   "use strict";
 
-  const KEYS = { holdings: "portfolio_holdings", trades: "portfolio_trades", settings: "portfolio_settings" };
+  const KEYS = { holdings: "portfolio_holdings", trades: "portfolio_trades", settings: "portfolio_settings", account: "portfolio_account" };
   const FEE = 0.001425;
   const FEW = 30; // 少於 30 筆就提醒樣本太少
   const isNum = (v) => typeof v === "number" && Number.isFinite(v);
@@ -146,7 +146,7 @@
     }
   }
 
-  // 之後登入功能上線，改成存到帳號時只要換掉這一層
+  // 沒登入：存在這台瀏覽器
   function store(storage) {
     return {
       load() {
@@ -172,10 +172,46 @@
         storage.setItem(KEYS.holdings, JSON.stringify(d.holdings));
         storage.setItem(KEYS.settings, JSON.stringify(d.settings));
       },
+      clear() {
+        for (const k of [KEYS.trades, KEYS.holdings, KEYS.settings]) storage.removeItem(k);
+      },
     };
   }
 
-  const api = { KEYS, fee, taxRate, costs, evaluate, summarize, sell, undo, result, stats, byStrategy, store };
+  // 登入後：存在帳號。每次存都帶讀到的版本，別的裝置先改過就會被後端擋下（409）。
+  // auth 是 UIAuth；失敗時丟出帶 status 的 Error。
+  function accountStore(auth) {
+    const url = auth.API_BASE + "/api/mktobs/portfolio";
+    let rev = 0;
+    async function call(init) {
+      const res = await auth.sessionFetch(url, init);
+      if (!res.ok) throw Object.assign(new Error("HTTP " + res.status), { status: res.status });
+      const d = await res.json();
+      rev = d.rev;
+      return { holdings: d.holdings, trades: d.trades, settings: d.settings };
+    }
+    return {
+      load: () => call({ cache: "no-store" }),
+      save: (d) =>
+        call({
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ holdings: d.holdings, trades: d.trades, settings: d.settings, rev }),
+        }),
+    };
+  }
+
+  // 把瀏覽器的紀錄併進帳號：帳號已有的 id 不重複加；帳號有填總資金就沿用帳號的設定
+  function merge(account, local) {
+    const add = (a, b) => [...a, ...b.filter((x) => !a.some((y) => y.id === x.id))];
+    return {
+      holdings: add(account.holdings, local.holdings),
+      trades: add(account.trades, local.trades),
+      settings: account.settings.capital || account.holdings.length || account.trades.length ? account.settings : local.settings,
+    };
+  }
+
+  const api = { KEYS, fee, taxRate, costs, evaluate, summarize, sell, undo, result, stats, byStrategy, store, accountStore, merge };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (typeof window !== "undefined") root.Portfolio = api;
 })(typeof window !== "undefined" ? window : globalThis);

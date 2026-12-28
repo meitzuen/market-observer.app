@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { CORS, signIn } = require("./session");
 
 // 持股試算：停損風險、賣出、已實現損益與還原。
 const json = (body) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -69,4 +70,80 @@ test("a failed save keeps the old data and says so", async ({ page }) => {
   await page.click('#sell-panel [type="submit"]');
   await expect(page.locator("#sell-error")).toContainText("沒有保存");
   expect(await page.evaluate(() => [JSON.parse(localStorage.portfolio_trades).length, JSON.parse(localStorage.portfolio_holdings)[0].shares])).toEqual([0, 2000]);
+});
+
+// ---- 登入後存到帳號 ----
+const MEMBER = { id: "m1", email: "member@example.com", admin: false, paid: false };
+const NONE = { capital: null, discount: 10, minFee: 20 };
+
+// 假的帳號後端，規則和 webservice.market 的 /portfolio 一樣
+async function account(page, doc = { holdings: [], trades: [], settings: NONE, rev: 0 }) {
+  const api = { doc, fail: 0, puts: 0 };
+  await signIn(page, MEMBER);
+  await page.route(/\/api\/mktobs\/portfolio$/, (r) => {
+    const req = r.request();
+    if (req.method() === "OPTIONS") return r.fulfill({ status: 200, headers: CORS });
+    if (api.fail) return r.fulfill({ status: api.fail, headers: CORS, json: { error: "x" } });
+    if (req.method() === "PUT") {
+      const b = req.postDataJSON();
+      api.puts++;
+      if (req.headers()["x-requested-with"] !== "mktobs") return r.fulfill({ status: 400, headers: CORS, json: {} });
+      if (b.rev !== api.doc.rev) return r.fulfill({ status: 409, headers: CORS, json: { error: "portfolio_conflict" } });
+      api.doc = { ...b, rev: b.rev + 1 };
+    }
+    return r.fulfill({ headers: CORS, json: api.doc });
+  });
+  return api;
+}
+
+test("a member moves this browser's records into the account", async ({ page }) => {
+  const api = await account(page);
+  await page.goto("/portfolio.html");
+  const bar = page.locator("#account-status");
+  await expect(bar).toContainText("還有 1 筆持股、0 筆交易紀錄");
+  await expect(page.locator("#holdings-tbody tr")).toHaveCount(0);
+  api.fail = 503;
+  await bar.getByRole("button", { name: "移到帳號" }).click();
+  await expect(bar).toContainText("沒有保存");
+  expect(await page.evaluate(() => !!localStorage.portfolio_holdings)).toBe(true);
+  api.fail = 0;
+  await bar.getByRole("button", { name: "重試" }).click();
+  await expect(page.locator("#holdings-tbody tr")).toHaveCount(1);
+  await expect(bar).toBeEmpty();
+  expect(api.doc.holdings[0].id).toBe("h1");
+  expect(await page.evaluate(() => localStorage.portfolio_holdings)).toBeUndefined();
+  expect(await page.evaluate(() => JSON.parse(localStorage.portfolio_account))).toEqual({ email: MEMBER.email, ids: ["2330"] });
+  await expect(page.locator("#where-note")).toContainText("存在你的帳號");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("a change from another device is loaded instead of overwritten", async ({ page }) => {
+  await page.evaluate(() => localStorage.clear());
+  const api = await account(page, { holdings: HOLD, trades: [], settings: NONE, rev: 3 });
+  page.on("dialog", (d) => d.accept());
+  await page.goto("/portfolio.html");
+  await expect(page.locator("#holdings-tbody tr")).toHaveCount(1);
+  api.doc = { ...api.doc, holdings: [...HOLD, { ...HOLD[0], id: "h2" }], rev: 4 };
+  await page.click("[data-del]");
+  await expect(page.locator("#account-status")).toContainText("另一台裝置剛改過");
+  await expect(page.locator("#holdings-tbody tr")).toHaveCount(2);
+  expect(api.doc.rev).toBe(4);
+  await page.locator("[data-del]").first().click();
+  await expect(page.locator("#holdings-tbody tr")).toHaveCount(1);
+  expect(api.doc.rev).toBe(5);
+});
+
+test("when the account cannot be read, nothing can be saved over it", async ({ page }) => {
+  const api = await account(page, { holdings: HOLD, trades: [], settings: NONE, rev: 1 });
+  api.fail = 500;
+  await page.goto("/portfolio.html");
+  await expect(page.locator("#account-status")).toContainText("暫時讀不到");
+  await page.click("#settings-btn");
+  await page.fill("#s-capital", "5");
+  await page.click('#settings-panel [type="submit"]');
+  await expect(page.locator("#settings-error")).toContainText("還沒讀到");
+  expect(api.puts).toBe(0);
+  api.fail = 0;
+  await page.locator("#account-status button").click();
+  await expect(page.locator("#holdings-tbody tr")).toHaveCount(1);
 });

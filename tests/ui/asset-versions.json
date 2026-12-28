@@ -75,6 +75,10 @@
     "v": "adjustment2",
     "hash": "e62d3b4a586e592c"
   },
+  "assets/portfolio.js": {
+    "v": "account1",
+    "hash": "812a007781e40a17"
+  },
   "assets/reminders.js": {
     "v": "rmd2",
     "hash": "fcf325f757a52ac2"
@@ -100,8 +104,8 @@
     "hash": "302b8f86eb5eff37"
   },
   "assets/stock-events.js": {
-    "v": "events1",
-    "hash": "4a2308dcea704e66"
+    "v": "events2",
+    "hash": "1499d00cdadeffff"
   },
   "assets/stock-signals.js": {
     "v": "signals1",

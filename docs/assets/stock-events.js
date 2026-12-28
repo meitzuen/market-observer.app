@@ -46,9 +46,12 @@
       }));
   }
 
-  // 持股試算存在這台瀏覽器的代號
+  // 持股試算裡的代號：登入時用帳號的（portfolio.html 留下的代號清單），沒登入用這台瀏覽器的
   function heldIds(win) {
     try {
+      const member = JSON.parse(win.localStorage.getItem("mktobs_member") || "null");
+      const account = JSON.parse(win.localStorage.getItem("portfolio_account") || "null");
+      if (member && account && account.email === member.email && Array.isArray(account.ids)) return account.ids.map(String);
       const rows = JSON.parse(win.localStorage.getItem("portfolio_holdings") || "[]");
       return [...new Set(rows.map((h) => String(h.stockId || "")).filter(Boolean))];
     } catch (e) {
