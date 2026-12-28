@@ -236,6 +236,7 @@
           </div>
         </div>
       </div>
+      <div id="market-chips"></div>
       <div class="grid grid-lower">
         <div class="main-content">
           <div class="card">
@@ -448,6 +449,7 @@
     <script src="assets/chart-theme.js?v=srgb1"></script>
     <script src="assets/shell.js?v=bills1"></script>
     <script src="assets/market-hero.js"></script>
+    <script src="assets/market-chips.js"></script>
     <script>
       const MARKETS = ["twse", "tpex"];
       const MARKET_LABEL = { twse: "上市", tpex: "上櫃" };
@@ -532,8 +534,11 @@
           });
           const heatmapLink = document.getElementById("heatmap-link");
           heatmapLink.href = "heatmap?date=" + datePicker.value;
+          const showChips = MarketChips.mount(document.getElementById("market-chips"));
+          if (unionDates.length) showChips(unionDates[0], true);
           datePicker.onchange = (e) => {
             heatmapLink.href = "heatmap?date=" + e.target.value;
+            showChips(e.target.value, e.target.value === unionDates[0]);
             loadStockData(e.target.value);
           };
 
