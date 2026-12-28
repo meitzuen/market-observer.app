@@ -228,6 +228,40 @@
         font-weight: 400;
         font-family: var(--font);
       }
+      /* 走勢圖上方的當日資訊列 */
+      .day-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1.4rem;
+        margin-bottom: 0.7rem;
+        padding: 0.55rem 0.8rem;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 0.82rem;
+        line-height: 1.35;
+        font-variant-numeric: tabular-nums;
+      }
+      .day-bar:empty { display: none; }
+      .day-bar > div { white-space: nowrap; }
+      .day-bar .db-label { display: block; font-size: 0.66rem; color: var(--text-muted); }
+      .day-bar .db-ma .db-label { color: inherit; }
+      .day-bar .db-sep { width: 1px; background: var(--border-strong); }
+      @media (max-width: 600px) {
+        .day-bar {
+          display: grid;
+          grid-template-columns: repeat(36, minmax(0, 1fr));
+          gap: 0.45rem 0;
+          padding: 0.55rem 0.6rem;
+          font-size: 0.76rem;
+        }
+        .day-bar > div { grid-column: span 9; }
+        .day-bar .db-date { grid-column: span 11; }
+        .day-bar .db-change { grid-column: span 16; }
+        .day-bar .db-volume { grid-column: span 9; }
+        .day-bar .db-ma { grid-column: span 12; }
+        .day-bar .db-sep { grid-column: 1 / -1; width: auto; height: 1px; }
+      }
       /* 個股名片（B 款）：hero 標頭＋營收堆疊條＋亮點方卡 */
       #company-profile { padding: 0; overflow: hidden; }
       .pc-head {
@@ -739,6 +773,7 @@
                 <span id="ma60-legend">— MA60</span>
               </span>
             </div>
+            <div class="day-bar" id="day-bar"></div>
             <div id="priceChart" style="height: 360px; position: relative"></div>
           </div>
         `;
@@ -1070,14 +1105,70 @@
         return result;
       }
 
+      // MA5 / MA20 follow the theme's series colours; MA60 is white by choice.
+      function maLines(data) {
+        const c = ChartTheme.colors();
+        return [
+          { key: "ma5", period: 5, color: c.seriesA },
+          { key: "ma20", period: 20, color: c.seriesB },
+          { key: "ma60", period: 60, color: "#ffffff" },
+        ].map((ma) => ({ ...ma, points: computeMA(data, ma.period) }));
+      }
+
+      // One day's OHLC, volume and MA prices, above the chart so it never
+      // covers the candles. MAs show "-" until enough days exist.
+      function renderDayBar(data, i, mas) {
+        const bar = document.getElementById("day-bar");
+        const d = data[i];
+        if (!bar || !d) return;
+        const c = ChartTheme.colors();
+        const fmt = (n) =>
+          n == null
+            ? "-"
+            : n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const prev = i > 0 ? data[i - 1].close : d.open;
+        const diff = d.close != null && prev != null ? d.close - prev : null;
+        const sign = diff > 0 ? "+" : "";
+        const change =
+          diff == null ? "-" : `${sign}${fmt(diff)} (${sign}${(prev ? (diff / prev) * 100 : 0).toFixed(2)}%)`;
+        const color = diff > 0 ? c.up : diff < 0 ? c.down : c.tick;
+        const item = (label, value, cls, itemColor) => {
+          const el = document.createElement("div");
+          if (cls) el.className = cls;
+          if (itemColor) el.style.color = itemColor;
+          const labelEl = document.createElement("span");
+          labelEl.className = "db-label";
+          labelEl.textContent = label;
+          el.append(labelEl, value);
+          return el;
+        };
+        const sep = document.createElement("div");
+        sep.className = "db-sep";
+        bar.replaceChildren(
+          item("日期", d.date, "db-date"),
+          item("漲跌", change, "db-change", color),
+          item("成交量", d.volume != null ? `${Math.ceil(d.volume / 1000).toLocaleString()} 張` : "-", "db-volume"),
+          item("開", fmt(d.open), "", color),
+          item("高", fmt(d.high), "", color),
+          item("低", fmt(d.low), "", color),
+          item("收", fmt(d.close), "", color),
+          sep,
+          ...mas.map((ma) =>
+            item(ma.key.toUpperCase(), fmt(ma.points[i - ma.period + 1]?.value), "db-ma", ma.color),
+          ),
+        );
+      }
+
       window.addEventListener("site-theme-change", () => {
         if (historyData.length && document.getElementById("priceChart")) renderPriceChart(historyData);
       });
 
       function renderPriceChart(data) {
         const container = document.getElementById("priceChart");
+        const mas = maLines(data);
+        renderDayBar(data, data.length - 1, mas);
         try {
-          drawPriceChart(container, data);
+          drawPriceChart(container, data, mas);
         } catch (error) {
           console.error("Price chart failed:", error);
           UIData.renderState(container, "error", {
@@ -1086,7 +1177,7 @@
         }
       }
 
-      function drawPriceChart(container, data) {
+      function drawPriceChart(container, data, mas) {
         if (chartResizeObserver) {
           chartResizeObserver.disconnect();
           chartResizeObserver = null;
@@ -1182,78 +1273,27 @@
           })),
         );
 
-        // MA lines use the three series tokens: all distinct from each other
-        // and from the up/down candle colours.
-        const maColors = { ma5: c.seriesA, ma20: c.seriesB, ma60: c.seriesC };
-        [
-          ["ma5", 5],
-          ["ma20", 20],
-          ["ma60", 60],
-        ].forEach(([key, period]) => {
-          if (data.length >= period) {
+        mas.forEach(({ key, color, points }) => {
+          if (points.length) {
             const series = chart.addLineSeries({
-              color: maColors[key],
+              color,
               lineWidth: 1,
               priceLineVisible: false,
               lastValueVisible: false,
               crosshairMarkerVisible: false,
             });
-            series.setData(computeMA(data, period));
+            series.setData(points);
           }
           const legendEl = document.getElementById(`${key}-legend`);
-          if (legendEl) legendEl.style.color = maColors[key];
+          if (legendEl) legendEl.style.color = color;
         });
 
-        // OHLC readout overlay, shown while the crosshair is over a candle.
-        container.querySelectorAll(".ohlc-readout").forEach((el) => el.remove());
-        const readout = document.createElement("div");
-        readout.className = "ohlc-readout";
-        readout.style.cssText =
-          "position:absolute;top:4px;left:8px;z-index:2;pointer-events:none;" +
-          "font-size:0.75rem;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.5;display:none";
-        container.appendChild(readout);
-
+        // The day bar follows the crosshair and falls back to the latest day.
         const rowByDate = new Map();
         data.forEach((d, i) => rowByDate.set(d.date, i));
-        const fmt = (n) =>
-          n == null
-            ? "-"
-            : n.toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              });
-
         chart.subscribeCrosshairMove((param) => {
           const i = param.time != null ? rowByDate.get(param.time) : undefined;
-          if (i === undefined) {
-            readout.style.display = "none";
-            return;
-          }
-          const d = data[i];
-          const prev = i > 0 ? data[i - 1].close : d.open;
-          const diff = d.close - prev;
-          const pct = prev ? (diff / prev) * 100 : 0;
-          const color = diff > 0 ? upColor : diff < 0 ? downColor : textColor;
-          const sign = diff > 0 ? "+" : "";
-          readout.style.color = color;
-          const vol =
-            d.volume != null ? Math.ceil(d.volume / 1000).toLocaleString() : "-";
-          const row = (items) =>
-            `<div style="display:flex;gap:0.9rem">${items
-              .map((t) => `<span>${t}</span>`)
-              .join("")}</div>`;
-          readout.innerHTML =
-            row([
-              `開=${fmt(d.open)}`,
-              `高=${fmt(d.high)}`,
-              `低=${fmt(d.low)}`,
-              `收=${fmt(d.close)}`,
-            ]) +
-            row([
-              `漲跌=${sign}${fmt(diff)}(${sign}${pct.toFixed(2)}%)`,
-              `成交量=${vol}張`,
-            ]);
-          readout.style.display = "block";
+          renderDayBar(data, i ?? data.length - 1, mas);
         });
 
         chart.timeScale().fitContent();
