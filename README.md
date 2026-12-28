@@ -47,7 +47,7 @@
 | 策略 | `research` | 各策略的回測研究報告 |
 | 權證 | `warrant-filter`、`premium-warrant` | 權證篩選器、精選權證 |
 | 當沖 | `day-trade-calculator`、`xiaoge-strategy` | 當沖損益與成本試算、小哥策略當沖選股（多方／空方） |
-| 工具 | `bookmark`、`portfolio` | 常用連結、持股損益試算 |
+| 工具 | `bookmark`、`portfolio` | 常用連結、持股試算（停損風險、產業集中度、已實現損益與各策略成績，存在瀏覽器） |
 | 工具 | `margin-calculator` | 融資融券維持率與追繳價試算 |
 | 工具 | `gain-calculator` | 連續漲跌後的股價試算 |
 | 工具 | `replay` | K 棒回放：台股歷史日 K 逐根播放，練習進出場、停損與部位管理，含隨機盲測與績效報告 |
