@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { signIn } = require("./session");
 
 // econ-calendar.html: events from the API (fixture), seed fallback when the
 // API fails, filters and views. The clock is pinned so "today" is stable.
@@ -73,10 +74,7 @@ test.describe("econ calendar page", () => {
 
   test("admin can upload a CSV and import it", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop");
-    const exp = Math.floor(Date.now() / 1000) + 3600;
-    const token = "x." + Buffer.from(JSON.stringify({ exp })).toString("base64url") + ".y";
-    await page.addInitScript((t) => localStorage.setItem("mktobs_id_token", t), token);
-    await page.route("**/api/mktobs/auth/me", (r) => r.fulfill({ json: { email: "a@b.c", admin: true } }));
+    await signIn(page);
     let posted = null;
     await page.route(API + "/import", (r) => {
       posted = r.request().postDataJSON();

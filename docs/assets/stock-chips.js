@@ -272,8 +272,11 @@
       .join("") +
     "</div>";
 
-  const load = (url) => root.UIData.loadJSON(url, { retries: 1, timeout: 25000 });
-  const api = (id, path) => load(`${CHIPS_API}/${encodeURIComponent(id)}/${path}`);
+  const load = (url, opts) => root.UIData.loadJSON(url, Object.assign({ retries: 1, timeout: 25000 }, opts));
+  // 帶登入狀態；這兩個功能可由後台設成登入或付費才能看。
+  const api = (id, path) =>
+    load(`${CHIPS_API}/${encodeURIComponent(id)}/${path}`, { fetchImpl: (url, init) => root.UIAuth.sessionFetch(url, init) });
+  const refused = (e) => e.status === 401 || e.status === 403;
 
   function mountTrend(el, { id, market, history }) {
     const mq = root.matchMedia("(max-width: 760px)");
@@ -344,6 +347,7 @@
         };
         draw();
       } catch (e) {
+        if (refused(e)) return root.Account.gate(body, e.status, { name: "籌碼", desc: "三大法人買賣超、融資與借券走勢。使用 Google 帳戶免費登入。" });
         console.error("Chips failed:", e);
         root.UIData.renderState(body, "error", { message: "籌碼資料暫時載入不到", onRetry: start });
       }
@@ -391,6 +395,10 @@
         cache.set(want, d);
         if (want === win) draw(d); // 等待期間切到別的天數就不要蓋掉
       } catch (e) {
+        if (refused(e)) {
+          if (want === win) root.Account.gate(body, e.status, { name: "分點排行", desc: "買賣超最多的券商分點。使用 Google 帳戶免費登入。" });
+          return;
+        }
         console.error("Brokers failed:", e);
         if (want === win) root.UIData.renderState(body, "error", { message: "分點資料暫時載入不到", onRetry: show });
       }

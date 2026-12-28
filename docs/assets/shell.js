@@ -249,6 +249,32 @@
       return new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" });
     }
 
+    const readStored = (key) => {
+      try {
+        return JSON.parse(localStorage.getItem(key));
+      } catch (e) {
+        return null;
+      }
+    };
+
+    // Drawn from what auth.js and account.js remembered, so it is right on the
+    // first paint. Nobody is offered a login while signing up is closed; the
+    // admin signs in on /dashboard.
+    function accountHtml() {
+      const member = readStored("mktobs_member");
+      if (member && typeof member.email === "string") {
+        return `<button class="account-avatar" type="button" data-account-menu aria-label="帳號選單" aria-expanded="false">${esc(member.email.charAt(0).toUpperCase())}</button>`;
+      }
+      const access = readStored("mktobs_access");
+      if (!access || access.signup_open !== true) return "";
+      return '<button class="login-btn" type="button" data-google-login aria-label="登入"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4.5-7 8-7s7 2 8 7"/></svg><span>登入</span></button>';
+    }
+
+    function refreshAccount() {
+      const el = document.querySelector("#site-header [data-account]");
+      if (el) el.innerHTML = accountHtml();
+    }
+
     function headerHtml(current) {
       const nav = visibleNav(navAll);
       const groups = nav.map((g, i) => {
@@ -277,6 +303,7 @@
           <a class="brand" href="./"><img src="assets/logo.png" alt="" onerror="this.remove()"><span>Market Observer</span></a>
           <nav class="site-nav" aria-label="主選單">${groups}</nav>
           <button class="search-btn" type="button" aria-label="搜尋" data-open-search><span class="search-icon" aria-hidden="true">🔍</span><span class="search-text">搜尋代號或頁面</span><kbd>⌘K</kbd></button>
+          <span class="account" data-account>${accountHtml()}</span>
           <button class="nav-toggle" type="button" aria-label="選單" aria-expanded="false" aria-controls="site-drawer">☰</button>
         </div>
         ${panels}
@@ -529,6 +556,7 @@
         if (main && !main.id) main.id = "main";
         bindShortcuts();
         refreshNavOrder();
+        loadAccount();
         loadReminders();
       }
       mountFooter();
@@ -559,7 +587,7 @@
       const host = document.getElementById("site-header");
       if (changed && host && host.dataset.mounted) {
         // Do not yank a menu out from under the user: wait until none is open.
-        const open = host.querySelector('.nav-group-btn[aria-expanded="true"], .nav-toggle[aria-expanded="true"]');
+        const open = host.querySelector('.nav-group-btn[aria-expanded="true"], .nav-toggle[aria-expanded="true"], [data-account-menu][aria-expanded="true"]');
         if (open) setTimeout(() => setNavOrder(order), 1500);
         else renderHeader(host);
       }
@@ -574,12 +602,27 @@
         .catch(() => { /* offline or API down: keep the current order */ });
     }
 
+    // This script's own URL names the folder the other shared scripts are in.
+    const SHELL_SRC = (document.currentScript && document.currentScript.src) || new URL("assets/", location.href);
+    const assetUrl = (path) => new URL(path, SHELL_SRC).href;
+
+    // Pages that use these directly already include them. Added in order:
+    // account.js needs auth.js.
+    function loadAccount() {
+      const wanted = [];
+      if (!global.UIAuth) wanted.push("auth.js?v=member1");
+      if (!global.Account) wanted.push("account.js?v=member1");
+      wanted.forEach((path) => {
+        const s = document.createElement("script");
+        s.src = assetUrl(path);
+        s.async = false;
+        document.head.appendChild(s);
+      });
+    }
+
     // Trading reminders (admin-edited) pop up at random. The dashboard loads
     // reminders.js itself for its preview, so nothing pops up while editing.
-    const REMINDERS_SRC = new URL(
-      "reminders.js?v=rmd1",
-      (document.currentScript && document.currentScript.src) || new URL("assets/", location.href),
-    ).href;
+    const REMINDERS_SRC = assetUrl("reminders.js?v=rmd2");
     function loadReminders() {
       if (currentPage() === "dashboard" || global.Reminders) return;
       const s = document.createElement("script");
@@ -592,6 +635,7 @@
     api.mount = mount;
     api.setNavOrder = setNavOrder;
     api.currentNav = () => navAll;
+    api.refreshAccount = refreshAccount;
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
     else mount();

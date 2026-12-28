@@ -788,6 +788,176 @@ tbody tr:hover td {
   font-weight: 600;
 }
 
+.btn[hidden] {
+  display: none;
+}
+
+/* ---- shell: member account ------------------------------------------------- */
+.account {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+.account:empty {
+  display: none;
+}
+.login-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  background: none;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.login-btn:hover {
+  background: var(--hover);
+}
+@media (max-width: 899px) {
+  .login-btn {
+    width: 40px;
+    padding: 0;
+  }
+  .login-btn span {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .site-header-inner {
+    gap: var(--s2);
+  }
+}
+@media (max-width: 359px) {
+  .site-header-inner:has(.account:not(:empty)) .brand span {
+    display: none;
+  }
+}
+.account-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  background: var(--accent);
+  border: 0;
+  border-radius: 50%;
+  color: var(--on-accent);
+  font: 700 15px var(--font-num);
+}
+button.account-avatar {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  cursor: pointer;
+}
+.account-menu {
+  position: absolute;
+  z-index: 110;
+  top: calc(100% + 12px);
+  right: 0;
+  width: min(264px, calc(100vw - 96px));
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-pop);
+}
+.account-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+  padding: 8px 10px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.account-menu > a,
+.account-menu > button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.account-menu > a:hover,
+.account-menu > button:hover {
+  background: var(--hover);
+  text-decoration: none;
+}
+.account-error {
+  margin: 4px 12px 8px;
+  color: var(--up);
+  font-size: 13px;
+}
+/* Colours follow Google's sign-in branding rules, not the site theme. */
+.google-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 14px;
+  background: #fff;
+  border: 1px solid #747775;
+  border-radius: 6px;
+  color: #1f1f1f;
+  font: 500 14px Roboto, var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.google-btn[hidden] {
+  display: none;
+}
+.gate {
+  display: grid;
+  overflow: hidden;
+}
+.gate > * {
+  grid-area: 1 / 1;
+}
+.gate-art {
+  width: 100%;
+  height: 230px;
+  opacity: 0.38;
+  filter: blur(5px);
+}
+.gate-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 230px;
+  padding: 12px;
+  background: radial-gradient(closest-side, var(--surface) 35%, transparent);
+  text-align: center;
+}
+.gate-body strong {
+  font-size: 17px;
+}
+.gate-body p {
+  max-width: 32em;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
 /* ---- shell: search -------------------------------------------------------- */
 .search-overlay {
   position: fixed;

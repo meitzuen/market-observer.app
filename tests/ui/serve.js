@@ -60,6 +60,13 @@ http
             .replace(/const REMINDERS_URL = "[^"]*";/, 'const REMINDERS_URL = "data/reminders.json";'),
         );
       }
+      // Feature levels are an admin setting too; the fixture has everything public
+      // and signing up closed. account.spec.js routes its own.
+      if (file === path.join(root, "assets", "account.js")) {
+        buf = Buffer.from(
+          buf.toString().replace(/const ACCESS_URL = "[^"]*";/, 'const ACCESS_URL = "data/access.json";'),
+        );
+      }
       // Feature wishes also live behind the API; the fixture is an empty list.
       // feedback.spec.js routes its own answers.
       if (file === path.join(root, "assets", "feedback.js")) {
