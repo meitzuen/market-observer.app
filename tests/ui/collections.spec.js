@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { ADMIN, CORS, signIn } = require("./session");
 
 // Behaviour spec for the collection pages: bookmark and watchlist. Desktop
 // only. Both pages talk to a cross-origin API that is blocked locally, so the
@@ -6,11 +7,6 @@ const { test, expect } = require("@playwright/test");
 // computed in the test from those fixtures.
 
 const API = "https://market.smallplum.xyz";
-const CORS = {
-  "access-control-allow-origin": "*",
-  "access-control-allow-methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
-  "access-control-allow-headers": "*",
-};
 const json = (body, status = 200) => ({
   status,
   contentType: "application/json",
@@ -18,20 +14,9 @@ const json = (body, status = 200) => ({
   body: JSON.stringify(body),
 });
 
-// Admin mode now comes from GET /auth/me with a stored Google ID token, not ?admin=True.
-// A fake (unsigned) JWT with a far-future exp is enough: the backend is mocked.
-const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
-const FAKE_TOKEN = `${b64({ alg: "none" })}.${b64({ exp: 4102444800, email: "admin@example.com" })}.sig`;
 async function mockAuth(page, admin) {
-  if (admin) {
-    await page.addInitScript((t) => localStorage.setItem("mktobs_id_token", t), FAKE_TOKEN);
-  }
-  await page.route(/\/api\/mktobs\/auth\/me/, (route) => {
-    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
-    return route.fulfill(
-      admin ? json({ email: "admin@example.com", admin: true }) : json({ detail: "not_authenticated" }, 401),
-    );
-  });
+  if (admin) return signIn(page, ADMIN);
+  await page.route(/\/api\/mktobs\/auth\/me/, (route) => route.fulfill(json({ detail: "not_authenticated" }, 401)));
 }
 
 function collectErrors(page) {

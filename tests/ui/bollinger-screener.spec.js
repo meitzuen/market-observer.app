@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { CORS: headers, signIn } = require("./session");
 
 const dates = Array.from({ length: 85 }, (_, i) => new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10));
 const last = dates.at(-1);
@@ -146,21 +147,17 @@ test("changed dates supersede pending data and stale requests cannot replace res
 });
 
 test("admin can add the selected stock to a list once", async ({ page }) => {
-  const token = "a." + Buffer.from(JSON.stringify({ exp: 4102444800 })).toString("base64url") + ".sig";
-  await page.addInitScript((t) => localStorage.setItem("mktobs_id_token", t), token);
-  const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization,content-type",
-    "access-control-allow-methods": "GET,PATCH,OPTIONS" };
   const writes = [];
   await page.route("**/api/mktobs/**", (r) => {
     const req = r.request();
     if (req.method() === "OPTIONS") return r.fulfill({ headers, status: 204 });
-    if (req.url().endsWith("/auth/me")) return r.fulfill({ headers, json: { admin: true } });
     if (req.method() === "PATCH") {
-      writes.push([req.url(), req.headers().authorization, req.postDataJSON().stock_id]);
+      writes.push([req.url(), req.headers()["x-requested-with"], req.postDataJSON().stock_id]);
       return r.fulfill({ headers, json: {} });
     }
     return r.fulfill({ headers, json: [{ name: "A", items: [] }, { name: "B", items: [{ stock_id: "1234" }] }] });
   });
+  await signIn(page);
   await page.goto(url);
   await page.fill("#query", "1234");
   await page.locator(".add").click();
@@ -169,5 +166,5 @@ test("admin can add the selected stock to a list once", async ({ page }) => {
   await buttons.first().click();
   await expect(buttons.first()).toContainText("已加入");
   await expect(buttons.first()).toBeDisabled();
-  expect(writes).toEqual([["https://market.smallplum.xyz/api/mktobs/watchlist/A/items", "Bearer " + token, "1234"]]);
+  expect(writes).toEqual([["https://market.smallplum.xyz/api/mktobs/watchlist/A/items", "mktobs", "1234"]]);
 });

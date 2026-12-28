@@ -1,96 +1,78 @@
 (function (root) {
   "use strict";
 
-  // Admin session helper. The user signs in with Google Identity Services in the
-  // browser; the resulting Google ID token (JWT, ~1h) is sent as
-  // `Authorization: Bearer <token>` on admin API calls. The backend verifies it
-  // (audience, email_verified, allowlist) on every request.
+  // Member session helper. Signing in is a full-page trip through the backend's
+  // Google login, which sets an HttpOnly session cookie on the API domain. Page
+  // scripts never see that cookie; they only keep a hint of who is signed in, so
+  // visitors who never signed in cost no request and the header can draw at once.
+  // The hint grants nothing: the backend checks the cookie on every request.
   // Loaded as window.UIAuth.
 
   const API_BASE = "https://market.smallplum.xyz";
   const AUTH_BASE = API_BASE + "/api/mktobs/auth";
-  // OAuth client ID is public by design (it is visible in every Google sign-in URL).
-  const GOOGLE_CLIENT_ID = "935744844603-da7cfqlbnkmivr57k9jtquqbqh5gdlnm.apps.googleusercontent.com";
-  const TOKEN_KEY = "mktobs_id_token";
-  const SKEW_SECONDS = 30; // treat a token this close to expiry as expired
+  const HINT_KEY = "mktobs_member"; // {email, admin}
+  const PENDING_KEY = "mktobs_login_pending"; // set while away at Google
+  const SAFE_METHODS = /^(GET|HEAD|OPTIONS)$/i;
 
   const defaultFetch = (...a) => root.fetch(...a);
-  let cache = null; // Promise of me(), cleared on token change / force
+  const listeners = [];
+  let cache = null; // Promise of me(), cleared on logout / failure / force
 
-  // ---- token storage -------------------------------------------------------
+  // ---- storage (blocked storage just means "not signed in") ------------------
 
-  function jwtExp(token) {
+  function read(area, key) {
     try {
-      const p = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-      return JSON.parse(root.atob(p)).exp || 0;
-    } catch (e) {
-      return 0;
-    }
-  }
-
-  function storage() {
-    try {
-      return root.localStorage;
+      return root[area].getItem(key);
     } catch (e) {
       return null;
     }
   }
 
-  function clearToken() {
-    cache = null;
-    const s = storage();
+  function write(area, key, value) {
     try {
-      if (s) s.removeItem(TOKEN_KEY);
+      if (value == null) root[area].removeItem(key);
+      else root[area].setItem(key, value);
     } catch (e) {}
   }
 
-  function setToken(token) {
-    cache = null;
-    const s = storage();
+  // Who was signed in at the last check, or null.
+  function hint() {
     try {
-      if (s) s.setItem(TOKEN_KEY, token);
-    } catch (e) {}
-  }
-
-  // The stored ID token, or null when missing / expired (expired tokens are removed).
-  function getToken() {
-    const s = storage();
-    let t = null;
-    try {
-      t = s && s.getItem(TOKEN_KEY);
-    } catch (e) {}
-    if (!t) return null;
-    if (jwtExp(t) <= Date.now() / 1000 + SKEW_SECONDS) {
-      clearToken();
+      const m = JSON.parse(read("localStorage", HINT_KEY));
+      return m && typeof m.email === "string" ? { email: m.email, admin: m.admin === true } : null;
+    } catch (e) {
       return null;
     }
-    return t;
+  }
+
+  function setHint(m) {
+    const before = JSON.stringify(hint());
+    write("localStorage", HINT_KEY, m ? JSON.stringify({ email: String(m.email || ""), admin: m.admin === true }) : null);
+    if (JSON.stringify(hint()) !== before) listeners.forEach((f) => f());
   }
 
   // ---- session -------------------------------------------------------------
 
-  // {email, admin} when the token is accepted. null when there is no usable token
-  // or the backend answers 401. Throws (with .status) on 403 (not on the allowlist)
-  // and on any other failure.
+  // {id, email, admin, paid} when signed in, null when not. Throws (with .status)
+  // when the backend cannot answer. Asks the backend only if this browser has
+  // signed in before or has just come back from Google.
   function me(opts) {
     const o = opts || {};
     if (cache && !o.force) return cache;
-    const token = getToken();
-    if (!token) return Promise.resolve(null);
+    const pending = read("sessionStorage", PENDING_KEY);
+    if (!o.force && !pending && !hint()) return Promise.resolve(null);
     const f = o.fetchImpl || defaultFetch;
     const p = (async () => {
-      const res = await f(AUTH_BASE + "/me", { headers: { Authorization: "Bearer " + token } });
-      if (res.status === 401) {
-        clearToken();
-        return null;
-      }
-      if (!res.ok) {
-        if (res.status === 403) clearToken();
+      const res = await f(AUTH_BASE + "/me", { credentials: "include" });
+      if (res.status !== 401 && !res.ok) {
         const err = new Error("HTTP " + res.status);
         err.status = res.status;
         throw err;
       }
-      return res.json();
+      const m = res.status === 401 ? null : await res.json();
+      write("sessionStorage", PENDING_KEY, null);
+      if (cache === p) setHint(m); // a logout or newer check meanwhile wins
+      return m;
     })();
     cache = p;
     // A failure must not stick: the next call (e.g. Retry) fetches again.
@@ -109,62 +91,70 @@
     }
   }
 
-  function logout() {
-    clearToken();
-    try {
-      if (root.google && root.google.accounts) root.google.accounts.id.disableAutoSelect();
-    } catch (e) {}
+  // The current address without the error a refused login left on it.
+  function cleanUrl(href) {
+    const u = new URL(href);
+    u.searchParams.delete("auth_error");
+    return u.href;
   }
 
-  // ---- Google sign-in (loaded on demand, only the dashboard needs it) ------
-
-  function loadGsi() {
-    return new Promise((resolve, reject) => {
-      if (root.google && root.google.accounts && root.google.accounts.id) return resolve();
-      const s = root.document.createElement("script");
-      s.src = "https://accounts.google.com/gsi/client";
-      s.async = true;
-      s.onload = () => resolve();
-      s.onerror = () => reject(new Error("無法載入 Google 登入"));
-      root.document.head.appendChild(s);
-    });
+  // Leaves for Google and comes back to this page.
+  function login(deps) {
+    const go = (deps && deps.redirect) || ((u) => root.location.assign(u));
+    write("sessionStorage", PENDING_KEY, "1");
+    go(AUTH_BASE + "/google/login?next=" + encodeURIComponent(cleanUrl(root.location.href)));
   }
 
-  // Renders the Google button into `el`; onSignedIn() runs after a token is stored.
-  async function renderSignIn(el, onSignedIn) {
-    await loadGsi();
-    root.google.accounts.id.initialize({
-      client_id: GOOGLE_CLIENT_ID,
-      callback: (resp) => {
-        setToken(resp.credential);
-        onSignedIn();
-      },
-      auto_select: true,
-      cancel_on_tap_outside: false,
+  // Ends the session on the server; `all` ends it on every device. Throws when
+  // the server did not confirm, because the cookie would still be valid.
+  async function logout(opts) {
+    const o = opts || {};
+    const f = o.fetchImpl || defaultFetch;
+    const res = await f(AUTH_BASE + (o.all ? "/logout-all" : "/logout"), {
+      method: "POST",
+      credentials: "include",
+      headers: { "X-Requested-With": "mktobs" },
     });
-    root.google.accounts.id.renderButton(el, { theme: "outline", size: "large", text: "signin_with", locale: "zh-TW" });
+    // 401: the session was already gone.
+    if (!res.ok && res.status !== 401) throw new Error("HTTP " + res.status);
+    cache = null;
+    setHint(null);
+  }
+
+  // Calls `f` whenever the signed-in member changes.
+  function onChange(f) {
+    listeners.push(f);
   }
 
   // ---- API calls -----------------------------------------------------------
 
-  // fetch with `Authorization: Bearer <ID token>`. A 401 clears the token and
-  // sends the user to /dashboard to sign in again (the response is still returned).
+  // fetch that carries the session cookie. Writes also carry the header the
+  // backend requires against cross-site requests.
+  function sessionFetch(url, init, fetchImpl) {
+    const opts = Object.assign({}, init, { credentials: "include" });
+    if (!SAFE_METHODS.test(opts.method || "GET")) {
+      opts.headers = Object.assign({}, opts.headers, { "X-Requested-With": "mktobs" });
+    }
+    return (fetchImpl || defaultFetch)(url, opts);
+  }
+
+  // For admin tools: like sessionFetch, but a 401 sends the user to /dashboard
+  // to sign in again (the response is still returned).
   async function apiFetch(url, init, deps) {
     const d = deps || {};
-    const f = d.fetchImpl || defaultFetch;
     const redirect = d.redirect || ((u) => root.location.assign(u));
-    const opts = Object.assign({}, init);
-    const token = getToken();
-    if (token) opts.headers = Object.assign({}, opts.headers, { Authorization: "Bearer " + token });
-    const res = await f(url, opts);
+    const res = await sessionFetch(url, init, d.fetchImpl);
     if (res.status === 401) {
-      clearToken();
+      cache = null;
+      setHint(null);
       redirect("/dashboard");
     }
     return res;
   }
 
-  const api = { API_BASE, AUTH_BASE, GOOGLE_CLIENT_ID, getToken, me, isAdmin, logout, renderSignIn, apiFetch };
+  const api = { API_BASE, AUTH_BASE, hint, me, isAdmin, login, logout, onChange, cleanUrl, sessionFetch, apiFetch };
+  // Left by the previous sign-in method; nothing reads it any more.
+  write("localStorage", "mktobs_id_token", null);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (typeof window !== "undefined") window.UIAuth = api;
 })(typeof window !== "undefined" ? window : globalThis);

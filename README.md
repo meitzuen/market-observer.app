@@ -161,11 +161,12 @@ scripts/sync-data-r2.sh push    # docs/data → bucket（不會刪除遠端檔�
 
 新增／編輯／刪除（`bookmark`、`watchlist`、`surge`、個股頁的加入自選股）只有登入的管理員能用，不再依賴網址的 `?admin=True`。
 
-- 到 `/dashboard` 用 Google 登入（Google Identity Services）。取得的 Google ID token 存在瀏覽器 `localStorage`，約 1 小時過期，過期後需重新登入。
-- 各頁用 `UIAuth.isAdmin()`（`GET /api/mktobs/auth/me`，帶 `Authorization: Bearer <ID token>`）決定是否顯示管理按鈕；寫入請求一律經 `UIAuth.apiFetch`（自動帶 Bearer）。
-- 後端每次請求都驗 token（audience、`email_verified`、白名單）；前端的判斷只影響顯示。
-- 後端契約與環境變數見 [`docs/superpowers/specs/2026-11-20-admin-auth-openapi.yaml`](docs/superpowers/specs/2026-11-20-admin-auth-openapi.yaml)。
-- 本機預覽（`localhost:8000`）要把該來源加到 Google OAuth client 的「已授權的 JavaScript 來源」，且後端 `FRONTEND_ORIGINS` 要包含它。
+- 只支援 Google 登入。按下登入後整頁轉到後端的 `/api/mktobs/auth/google/login`，完成後由後端設定 HttpOnly 的 session cookie 並轉回原頁；網頁程式讀不到 cookie，只在 `localStorage` 記住目前是誰（`mktobs_member`），用來先畫出右上角的頭像。
+- 各頁用 `UIAuth.isAdmin()`（`GET /api/mktobs/auth/me`）決定是否顯示管理按鈕；管理請求一律經 `UIAuth.apiFetch`，它會帶上 cookie，寫入時再加 `X-Requested-With: mktobs`。沒登入過的訪客不會呼叫 `/me`。
+- 功能層級（公開、登入、付費）與是否開放註冊在 `/dashboard` 的「會員與功能層級」調整，由後端 `/api/mktobs/access` 保存並在 API 擋下。後端回 401 或 403 時，頁面用 `Account.gate()` 顯示登入或付費提示。只有由後端 API 提供的資料能這樣限制，R2 上的資料是公開的。
+- 註冊沒開放時不顯示右上角的登入按鈕，管理者從 `/dashboard` 登入。
+- 後端每次請求都驗證 session 與權限；前端的判斷只影響顯示。
+- 本機預覽無法登入：cookie 只在 `smallplum.xyz` 底下有效。
 
 ## 專案結構
 
@@ -187,7 +188,8 @@ observe.market/
 │   │   ├── ui.css        # 設計系統
 │   │   ├── shell.js      # 導覽／搜尋／頁尾
 │   │   ├── data.js       # 資料載入（含逾時與重試）
-│   │   ├── auth.js       # 管理登入（Google ID token）與帶 Bearer 的寫入請求
+│   │   ├── auth.js       # 會員 session：登入、登出、帶 cookie 的請求
+│   │   ├── account.js    # 登入按鈕、帳號選單、登入提示
 │   │   ├── fmt.js        # 共用格式化與跳脫函式
 │   │   ├── ui-table.js   # 表格元件
 │   │   ├── chart-theme.js, market-page.js, surge.js, stock-ocr.js

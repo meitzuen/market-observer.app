@@ -1,13 +1,11 @@
 const { test, expect } = require("@playwright/test");
+const { CORS, signIn } = require("./session");
 
 // Trading reminders: written on /dashboard, pop up at random on other pages.
 // tests/ui/serve.js points the reminders URL at data/reminders.json (no items).
 
 const URL = "**/data/reminders.json";
-const CORS = { "access-control-allow-origin": "*" };
 const json = (body, status = 200) => ({ status, contentType: "application/json", headers: CORS, body: JSON.stringify(body) });
-const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
-const FAKE_TOKEN = `${b64({ alg: "none" })}.${b64({ exp: 4102444800, email: "admin@example.com" })}.sig`;
 
 const CONFIG = {
   enabled: true,
@@ -66,17 +64,16 @@ test.describe("reminders", () => {
 
   test("admin pastes, edits and saves reminders on the dashboard", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop");
-    await page.addInitScript((t) => localStorage.setItem("mktobs_id_token", t), FAKE_TOKEN);
-    await page.route(/\/api\/mktobs\/auth\/me/, (r) => r.fulfill(json({ email: "admin@example.com", admin: true })));
+    await signIn(page);
     let saved = null;
     await page.route(URL, async (r) => {
       const req = r.request();
-      expect(req.headers()["authorization"]).toBe("Bearer " + FAKE_TOKEN);
       if (req.method() === "PUT") {
+        expect(req.headers()["x-requested-with"]).toBe("mktobs");
         saved = JSON.parse(req.postData());
         return r.fulfill(json({ ...saved, updated_at: "2026-12-19T09:00:00+00:00" }));
       }
-      if (req.method() === "OPTIONS") return r.fulfill({ status: 204, headers: { ...CORS, "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
+      if (req.method() === "OPTIONS") return r.fulfill({ status: 204, headers: CORS });
       return r.fulfill(json({ enabled: true, admin_only: false, interval_minutes: 30, items: [], updated_at: null }));
     });
     await page.goto("/dashboard.html");

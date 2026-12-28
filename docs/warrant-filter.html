@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="assets/ui.css?v=rulebox1" />
+    <link rel="stylesheet" href="assets/ui.css?v=member1" />
     <script src="assets/theme.js?v=palette2"></script>
     <style>
       /* A select is shorter than a text input; stretch so every pill in a row matches. */
@@ -325,7 +325,9 @@
     </dialog>
 
     <script src="assets/data.js"></script>
-    <script src="assets/shell.js?v=bills1"></script>
+    <script src="assets/shell.js?v=member1"></script>
+    <script src="assets/auth.js?v=member1"></script>
+    <script src="assets/account.js?v=member1"></script>
     <script>
       let currentData = [];
       let sortColumn = "權證成交量";
@@ -380,7 +382,7 @@
         };
 
         try {
-          const response = await fetch(
+          const response = await UIAuth.sessionFetch(
             "https://market.smallplum.xyz/api/mktobs/warrant/filter",
             {
               method: "POST",
@@ -389,6 +391,15 @@
             },
           );
 
+          if (response.status === 401 || response.status === 403) {
+            loadFailed = true;
+            currentData = [];
+            await Account.gate(document.getElementById("result-state"), response.status, {
+              name: "權證篩選結果",
+              desc: "依天期、槓桿與價差比篩選全市場權證。使用 Google 帳戶免費登入。",
+            });
+            return;
+          }
           if (!response.ok) throw new Error("API request failed");
 
           currentData = (await response.json()).map(withSpreadLeverageRatio);

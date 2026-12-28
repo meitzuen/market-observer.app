@@ -1,0 +1,7 @@
+{
+  "signup_open": false,
+  "features": {
+    "stock_chips": { "label": "個股籌碼與分點排行", "level": "public" },
+    "warrant_filter": { "label": "權證篩選", "level": "public" }
+  }
+}

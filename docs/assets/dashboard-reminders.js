@@ -136,8 +136,8 @@
     $("reminders").hidden = false;
     status("載入中…");
     try {
-      // With the admin token, so "只在我登入時顯示" reminders come back too.
-      const res = await UIAuth.apiFetch(R.REMINDERS_URL, { credentials: "omit" });
+      // With the session, so "只在我登入時顯示" reminders come back too.
+      const res = await UIAuth.apiFetch(R.REMINDERS_URL);
       if (!res.ok) throw new Error("HTTP " + res.status);
       saved = await res.json();
       status(saved.updated_at ? "最後更新：" + saved.updated_at : "尚未設定提醒");
