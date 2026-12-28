@@ -344,6 +344,7 @@
           <li>標示「預估」者為依往例推算、官方尚未公告，請以各機構公告為準。</li>
           <li>★★★ 利率決策、CPI、非農、PCE、權值股財報、封關開紅盤；★★ PPI、會議紀錄、休市、結算、月營收截止；★ 提醒類。</li>
           <li>「美國法案」的日期來自<a href="us-bills">美國法案進度</a>頁；下載 .ics 會包含，訂閱網址目前不含這一類。</li>
+          <li>「持股事件」是你在<a href="portfolio">持股試算</a>裡的股票的除權息、停止融券賣出與停止先賣後買當沖日期（證交所、櫃買中心），只看這台瀏覽器的持股；訂閱網址不含這一類。</li>
           <li>僅為資訊整理，不構成投資建議。</li>
         </ul>
       </section>
@@ -352,8 +353,9 @@
     <script src="assets/data.js"></script>
     <script src="assets/shell.js?v=member1"></script>
     <script src="assets/auth.js?v=member1"></script>
-    <script src="assets/econ-calendar.js?v=bills1"></script>
+    <script src="assets/econ-calendar.js?v=hold1"></script>
     <script src="assets/us-bills.js?v=bills1"></script>
+    <script src="assets/stock-events.js?v=events1"></script>
     <script>
       (function () {
         "use strict";
@@ -382,10 +384,12 @@
           if (s) Object.assign(st, { view: s.view || st.view, cats: s.cats || st.cats, hi: !!s.hi });
           // 舊的篩選紀錄沒有「美國法案」這一類，第一次先打開
           if (s && s.cats && !s.v) st.cats = s.cats.concat("bill");
+          // 第 3 版加入「持股事件」
+          if (s && s.cats && (s.v || 0) < 3) st.cats = st.cats.concat("hold");
         } catch (e) {}
         const save = () => {
           try {
-            localStorage.setItem("econcal", JSON.stringify({ v: 2, view: st.view, cats: st.cats, hi: st.hi }));
+            localStorage.setItem("econcal", JSON.stringify({ v: 3, view: st.view, cats: st.cats, hi: st.hi }));
           } catch (e) {}
         };
         const visible = () => C.filterEvents(st.events, { cats: st.cats, minImportance: st.hi ? 3 : 1 });
@@ -400,6 +404,15 @@
               console.warn("us bills:", e.message);
               return [];
             });
+          const held = StockEvents.heldIds(window);
+          const holds = held.length
+            ? UIData.loadJSON(UIData.dataUrl("events/upcoming.json"))
+                .then((d) => StockEvents.calendarEvents(d, held))
+                .catch((e) => {
+                  console.warn("stock events:", e.message);
+                  return [];
+                })
+            : [];
           try {
             const rows = await UIData.loadJSON(API, { timeout: 8000 });
             if (Array.isArray(rows) && rows.length) events = rows;
@@ -420,7 +433,7 @@
               events = [];
             }
           }
-          st.events = C.sortEvents(events.concat(await bills));
+          st.events = C.sortEvents(events.concat(await bills, await holds));
           const first = st.events[0];
           if (first && today < first.date) {
             st.month = first.date.slice(0, 7);
@@ -438,6 +451,8 @@
           const c = C.CATS[e.category];
           const src = e.bill
             ? ' · <a href="us-bills?bill=' + encodeURIComponent(e.bill) + '">看法案進度</a>'
+            : e.stock
+            ? ' · <a href="stock?id=' + encodeURIComponent(e.stock) + '">看個股</a>'
             : /^https?:\/\//.test(e.source || "")
             ? ' · <a href="' + esc(e.source) + '" target="_blank" rel="noopener">來源</a>'
             : e.source

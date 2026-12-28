@@ -569,7 +569,8 @@ test.describe("tool pages behaviour", () => {
     await expect(row.first()).toContainText("2330");
     await expect(row.first()).toContainText("800,000");
     await expect(row.first()).toContainText("1,200,000");
-    await expect(row.first()).toContainText("+400,000");
+    // 手續費 1,140＋1,710、證交稅 3,600 => 400,000 − 6,450
+    await expect(row.first()).toContainText("+393,550");
 
     const stored = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), STORAGE_KEY);
     expect(stored).toHaveLength(1);
@@ -601,7 +602,8 @@ test.describe("tool pages behaviour", () => {
     await expect(row.first()).toContainText("500 股");
     await expect(row.first()).toContainText("150,000"); // cost 500 x 300
     await expect(row.first()).toContainText("300,000"); // value 500 x 600
-    await expect(page.locator("#sum-pl")).toHaveText("+150,000");
+    // 手續費 213＋427、證交稅 900
+    await expect(page.locator("#sum-pl")).toHaveText("+148,460");
     expect(errors).toEqual([]);
   });
 

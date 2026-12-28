@@ -20,57 +20,126 @@
         padding: 4px 8px;
       }
 
-      .btn-icon {
-        background: none;
-        border: none;
-        cursor: pointer;
-        padding: var(--s1) 6px;
-        font-size: 14px;
-        line-height: 1;
-        border-radius: var(--radius);
+      #main [hidden] {
+        display: none !important;
       }
 
-      .btn-icon:hover {
-        background: var(--hover);
+      /* 讓 visually-hidden 跟著表格捲動，不撐寬整頁 */
+      .table-container {
+        position: relative;
       }
 
-      /* Summary cards */
-      .summary-grid {
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+
+      .pf-two {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-        gap: var(--s3);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--s4);
         margin-bottom: var(--s4);
       }
-
-      .summary-card {
-        background: var(--surface);
-        border-radius: var(--radius-lg);
-        box-shadow: var(--shadow);
-        padding: var(--s4);
+      .pf-two > .card {
+        margin: 0;
+        min-width: 0;
       }
-
-      .summary-card .label {
+      .pf-big {
+        margin: 0 0 var(--s2);
+        font-family: var(--font-num);
+        font-size: 40px;
+        font-weight: 600;
+        line-height: 1.1;
+      }
+      .pf-bar {
+        display: grid;
+        grid-template-columns: 96px minmax(0, 1fr) 60px;
+        gap: var(--s3);
+        align-items: center;
+        padding: 7px 0;
+        font-size: 14px;
+      }
+      .pf-bar i {
+        display: block;
+        height: 10px;
+        border-radius: 5px;
+        background: var(--surface-2);
+        overflow: hidden;
+      }
+      .pf-bar u {
+        display: block;
+        height: 100%;
+        background: var(--accent);
+      }
+      .pf-bar b {
+        text-align: right;
+        font-family: var(--font-num);
+        font-weight: 600;
+      }
+      .pf-warn {
+        margin: var(--s2) 0 0;
+        color: var(--warn);
+        font-size: 14px;
+      }
+      .pf-sums {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--s2) var(--s5);
+        margin: 0;
+        padding: var(--s4);
+        border-bottom: 1px solid var(--border);
+      }
+      .pf-sums div {
+        display: flex;
+        gap: var(--s2);
+        align-items: baseline;
+      }
+      .pf-sums dt {
         font-size: 12px;
         color: var(--text-muted);
-        margin-bottom: var(--s1);
       }
-
-      .summary-card .value {
-        font-size: 20px;
+      .pf-sums dd {
+        margin: 0;
+        font-family: var(--font-num);
         font-weight: 600;
-        color: var(--text);
       }
-
-      .summary-card .value.price-up {
-        color: var(--up);
-      }
-
-      .summary-card .value.price-down {
-        color: var(--down);
-      }
-
-      .summary-card .value.price-neutral {
+      .pf-none {
+        margin: 0;
         color: var(--text-muted);
+      }
+      .pf-sub {
+        display: block;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+      .pf-two .table-container th,
+      .pf-two .table-container td {
+        padding-left: 6px;
+        padding-right: 6px;
+      }
+      #settings-panel,
+      #sell-panel {
+        margin-bottom: var(--s4);
+      }
+      .form-row .num {
+        width: 140px;
+      }
+      @media (max-width: 760px) {
+        .pf-two {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        /* 手機少捲一點就能按到賣出：成本、市值、買入日期留給寬螢幕 */
+        #table-wrap tr > :nth-child(n + 8):nth-child(-n + 10) {
+          display: none;
+        }
+        .toolbar .btn,
+        .form-actions .btn,
+        .row-actions .btn {
+          min-height: 44px;
+        }
       }
 
       /* Form panel (toggled via inline display by the page script) */
@@ -193,7 +262,7 @@
       <div class="page-header">
         <div>
           <h1 class="page-title">持股試算</h1>
-          <p class="page-subtitle">持股損益試算</p>
+          <p class="page-subtitle">持股風險、已實現損益與各策略成績</p>
         </div>
         <div class="page-actions">
           <div class="filter-pill eval-date-box">
@@ -205,30 +274,74 @@
 
       <div id="stock-info-status"></div>
 
-      <div class="summary-grid" id="summary-grid" style="display: none">
-        <div class="summary-card">
-          <div class="label">總成本</div>
-          <div class="value" id="sum-cost">—</div>
-        </div>
-        <div class="summary-card">
-          <div class="label">總市值</div>
-          <div class="value" id="sum-value">—</div>
-        </div>
-        <div class="summary-card">
-          <div class="label">總損益</div>
-          <div class="value" id="sum-pl">—</div>
-        </div>
-        <div class="summary-card">
-          <div class="label">報酬率</div>
-          <div class="value" id="sum-pct">—</div>
-        </div>
+      <div class="pf-two" id="risk-area" hidden>
+        <section class="card" aria-labelledby="risk-title">
+          <h2 class="card-title" id="risk-title">打到停損會少多少</h2>
+          <div id="risk-body"></div>
+        </section>
+        <section class="card" aria-labelledby="mix-title">
+          <h2 class="card-title" id="mix-title">集中在哪裡</h2>
+          <div id="mix-body"></div>
+        </section>
       </div>
 
       <div class="toolbar">
         <button class="btn btn-primary" id="toggle-form-btn">
           ＋ 新增持股
         </button>
+        <button class="btn btn-secondary" id="settings-btn" aria-expanded="false" aria-controls="settings-panel">總資金與手續費</button>
       </div>
+
+      <form class="card" id="settings-panel" hidden>
+        <h2 class="card-title">總資金與手續費</h2>
+        <div class="form-row">
+          <div class="field">
+            <label for="s-capital">總資金（元）</label>
+            <input type="number" class="num" id="s-capital" min="0" step="any" placeholder="現金＋持股市值" />
+          </div>
+          <div class="field">
+            <label for="s-discount">手續費折數</label>
+            <input type="number" class="num" id="s-discount" min="0.1" max="10" step="any" />
+          </div>
+          <div class="field">
+            <label for="s-minfee">最低手續費（元）</label>
+            <input type="number" class="num" id="s-minfee" min="0" step="1" />
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit">儲存</button>
+          </div>
+        </div>
+        <div class="hint-text">6 折填 6，不打折填 10。手續費 0.1425%；證交稅：股票 0.3%、當沖 0.15%、ETF 0.1%、債券 ETF 免徵。</div>
+        <div id="settings-error" class="error-msg" role="alert" hidden></div>
+      </form>
+
+      <form class="card" id="sell-panel" hidden>
+        <h2 class="card-title" id="sell-title">賣出</h2>
+        <div class="form-row">
+          <div class="field">
+            <label for="x-date">賣出日期</label>
+            <input type="date" class="num" id="x-date" />
+          </div>
+          <div class="field">
+            <label for="x-shares">賣出股數</label>
+            <input type="number" class="num" id="x-shares" min="0" step="any" />
+          </div>
+          <div class="field">
+            <label for="x-price">賣出價</label>
+            <input type="number" class="num" id="x-price" min="0" step="any" />
+          </div>
+          <div class="field">
+            <label for="x-cost">買賣手續費與稅（元）</label>
+            <input type="number" class="num" id="x-cost" min="0" step="1" />
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit">記錄賣出</button>
+            <button class="btn btn-secondary" type="button" id="sell-cancel">取消</button>
+          </div>
+        </div>
+        <div class="hint-text">手續費與稅是估算值，可以改成對帳單上的數字。</div>
+        <div id="sell-error" class="error-msg" role="alert" hidden></div>
+      </form>
 
       <div class="card form-panel" id="form-panel">
         <h2 class="card-title" id="form-panel-title">新增持股</h2>
@@ -285,6 +398,19 @@
             </button>
           </div>
           <div class="field">
+            <label for="h-stop">停損價（選填）</label>
+            <input type="number" class="num" id="h-stop" min="0" step="any" />
+          </div>
+          <div class="field" id="h-init-field" hidden>
+            <label for="h-init">初始停損（算 R 倍數）</label>
+            <input type="number" class="num" id="h-init" min="0" step="any" />
+          </div>
+          <div class="field">
+            <label for="h-tag">策略（選填）</label>
+            <input type="text" class="num" id="h-tag" maxlength="20" list="tag-datalist" autocomplete="off" />
+            <datalist id="tag-datalist"></datalist>
+          </div>
+          <div class="field">
             <label style="visibility: hidden">&nbsp;</label>
             <div class="form-actions">
               <button class="btn btn-primary" id="form-submit-btn">新增</button>
@@ -304,20 +430,27 @@
       <div class="loader" id="loading-msg">載入中…</div>
 
       <div class="card table-card" id="table-wrap" style="display: none">
+        <dl class="pf-sums">
+          <div><dt>總成本</dt><dd id="sum-cost">—</dd></div>
+          <div><dt>總市值</dt><dd id="sum-value">—</dd></div>
+          <div><dt>未實現損益</dt><dd id="sum-pl">—</dd></div>
+          <div><dt>報酬率</dt><dd id="sum-pct">—</dd></div>
+        </dl>
         <div class="table-container">
         <table>
           <thead>
             <tr>
               <th>股票</th>
-              <th>買入日期</th>
-              <th>持有數量</th>
-              <th>買入均價</th>
-              <th>成本</th>
               <th id="th-eval-price">基準日市價</th>
-              <th>市值</th>
               <th>損益</th>
-              <th>報酬率</th>
-              <th></th>
+              <th>停損</th>
+              <th>風險占資金</th>
+              <th>買入均價</th>
+              <th>持有數量</th>
+              <th>成本</th>
+              <th>市值</th>
+              <th>買入日期</th>
+              <th><span class="visually-hidden">操作</span></th>
             </tr>
           </thead>
           <tbody id="holdings-tbody"></tbody>
@@ -330,37 +463,77 @@
         <div class="empty-title">尚無持股紀錄</div>
         <div class="empty-hint">點擊上方「＋ 新增持股」開始記錄</div>
       </div>
+
+      <div class="pf-two" id="done-area" style="margin-top: var(--s4)" hidden>
+        <section class="card" aria-labelledby="done-title">
+          <h2 class="card-title" id="done-title">已實現</h2>
+          <div id="done-body"></div>
+        </section>
+        <section class="card" aria-labelledby="strat-title">
+          <h2 class="card-title" id="strat-title">各策略成績</h2>
+          <div id="strat-body"></div>
+        </section>
+      </div>
+      <p class="hint-text">持股與交易紀錄只存在這台裝置的瀏覽器，清除瀏覽資料就會消失。未實現損益已扣預估手續費與稅，股利與除權息沒有算進來。</p>
     </main>
 
     <script src="assets/data.js"></script>
     <script src="assets/shell.js?v=member1"></script>
     <script src="assets/fmt.js"></script>
+    <script src="assets/portfolio.js"></script>
     <script>
       // ── Storage keys ────────────────────────────────────────────────────────
-      const STORAGE_KEY = "portfolio_holdings";
       const EVAL_DATE_KEY = "portfolio_eval_date";
 
       // ── State ───────────────────────────────────────────────────────────────
+      const PF = window.Portfolio;
+      const TAGS = ["跳空", "VCP", "頭肩底", "爆量長紅", "布林", "動能", "RSI(2) 超跌", "帶量突破", "處置"];
+      const DONE_FIRST = 10;
+      let store = null;
       let holdings = [];
+      let trades = [];
+      let settings = { capital: null, discount: 10, minFee: 20 };
+      let sellingId = null;
+      let doneAll = false;
+      let renderSeq = 0;
       let stockInfo = {};
       const historyCache = {}; // stockId -> [{date, close}, ...] sorted ascending
       let editingId = null;
 
       function todayStr() {
-        return new Date().toISOString().slice(0, 10);
+        // 台北日期；用 UTC 的話早上 8 點前會變成昨天
+        return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
       }
 
-      function loadHoldings() {
+      function loadAll() {
+        let storage = null;
         try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          holdings = raw ? JSON.parse(raw) : [];
-        } catch {
-          holdings = [];
+          storage = window.localStorage;
+        } catch (e) {
+          console.error("瀏覽器不允許存資料：", e);
         }
+        store = PF.store(storage);
+        ({ holdings, trades, settings } = store.load());
       }
 
-      function saveHoldings() {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(holdings));
+      // 存不進去（空間滿、無痕模式）就還原畫面上的資料並回報
+      function commit(next) {
+        const before = { holdings, trades, settings };
+        const after = { ...before, ...next };
+        try {
+          store.save(after);
+        } catch (e) {
+          console.error("存檔失敗：", e);
+          try {
+            store.save(before);
+          } catch (e2) {
+            console.error(e2);
+          }
+          return false;
+        }
+        ({ holdings, trades, settings } = after);
+        renderAll();
+        return true;
       }
 
       function uid() {
@@ -437,6 +610,7 @@
 
       function openFormPanel(h) {
         formPanelOpen = true;
+        closeSell();
         editingId = h ? h.id : null;
         document.getElementById("form-panel").style.display = "block";
         document.getElementById("form-panel-title").textContent = h
@@ -456,6 +630,15 @@
             : h.shares
           : "";
         document.getElementById("h-cost").value = h ? h.costPrice : "";
+        document.getElementById("h-stop").value = h?.stop ?? "";
+        document.getElementById("h-init").value = h?.initStop ?? "";
+        document.getElementById("h-init-field").hidden = !h;
+        document.getElementById("h-tag").value = h?.tag ?? "";
+        document.getElementById("tag-datalist").innerHTML = [
+          ...new Set([...[...holdings, ...trades.map((t) => t.lot)].map((x) => x.tag).filter(Boolean), ...TAGS]),
+        ]
+          .map((t) => `<option value="${attr(t)}"></option>`)
+          .join("");
         document.getElementById("form-error").style.display = "none";
         updateStockNameHint();
         document.getElementById("h-stock-id").focus();
@@ -471,7 +654,6 @@
         document.getElementById("h-stock-id").value = "";
         document.getElementById("h-buy-date").value = "";
         document.getElementById("h-qty").value = "";
-        document.getElementById("h-cost").value = "";
         document.getElementById("h-stock-name").textContent = " ";
         document.getElementById("form-error").style.display = "none";
       }
@@ -510,6 +692,18 @@
         document.getElementById("h-cost").value = found.close;
       }
 
+      const SAVE_FAILED = "存不進瀏覽器，這次的變更沒有保存";
+      const attr = (v) => escHtml(v).replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+      // 選填的價格：空白 → null，不合理 → undefined
+      function optional(elId) {
+        const el = document.getElementById(elId);
+        if (el.validity.badInput) return undefined;
+        if (el.value.trim() === "") return null;
+        const v = parseFloat(el.value);
+        return v > 0 ? v : undefined;
+      }
+
       function showFormError(msg) {
         const errDiv = document.getElementById("form-error");
         errDiv.textContent = msg;
@@ -532,31 +726,20 @@
         if (!costPrice || costPrice <= 0)
           return showFormError("請輸入有效的買入均價");
 
-        const shares = unit === "lot" ? qtyRaw * 1000 : qtyRaw;
+        const stop = optional("h-stop");
+        if (stop === undefined) return showFormError("停損價要大於 0，或留空");
+        let initStop = editingId ? optional("h-init") : stop;
+        if (initStop === undefined) return showFormError("初始停損要大於 0，或留空");
+        if (initStop == null) initStop = stop; // 後來才補停損，第一次填的就是初始停損
+        const tag = document.getElementById("h-tag").value.trim() || null;
+        const shares = Math.round((unit === "lot" ? qtyRaw * 1000 : qtyRaw) * 1000) / 1000;
+        const fields = { stockId: id, buyDate, unit, shares, costPrice, stop, initStop, tag };
 
-        if (editingId) {
-          const h = holdings.find((x) => x.id === editingId);
-          if (h) {
-            h.stockId = id;
-            h.buyDate = buyDate;
-            h.unit = unit;
-            h.shares = shares;
-            h.costPrice = costPrice;
-          }
-        } else {
-          holdings.push({
-            id: uid(),
-            stockId: id,
-            buyDate,
-            unit,
-            shares,
-            costPrice,
-          });
-        }
-
-        saveHoldings();
+        const next = editingId
+          ? holdings.map((h) => (h.id === editingId ? { ...h, ...fields } : h))
+          : [...holdings, { id: uid(), ...fields }];
+        if (!commit({ holdings: next })) return showFormError(SAVE_FAILED);
         closeFormPanel();
-        renderHoldings();
       }
 
       function deleteHolding(id) {
@@ -569,95 +752,240 @@
           )
         )
           return;
-        holdings = holdings.filter((x) => x.id !== id);
-        saveHoldings();
-        renderHoldings();
+        if (sellingId === id) closeSell();
+        if (editingId === id) closeFormPanel();
+        if (!commit({ holdings: holdings.filter((x) => x.id !== id) })) alert(SAVE_FAILED);
+      }
+
+      // ── 賣出 ────────────────────────────────────────────────────────────────
+      const el = (id) => document.getElementById(id);
+      let costEdited = false;
+
+      function showError(id, msg) {
+        el(id).textContent = msg || "";
+        el(id).hidden = !msg;
+      }
+
+      async function openSell(id) {
+        const h = holdings.find((x) => x.id === id);
+        if (!h) return;
+        closeFormPanel();
+        sellingId = id;
+        costEdited = false;
+        el("sell-title").textContent = `賣出 ${h.stockId} ${stockInfo[h.stockId]?.name || ""}（持有 ${h.shares.toLocaleString("zh-TW")} 股）`;
+        el("x-date").value = todayStr();
+        el("x-shares").value = h.shares;
+        el("x-price").value = "";
+        el("x-cost").value = "";
+        showError("sell-error", "");
+        el("sell-panel").hidden = false;
+        el("sell-panel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        el("x-price").focus({ preventScroll: true });
+        const found = findPriceOnOrBefore(await getHistory(h.stockId), todayStr());
+        if (sellingId === id && el("x-price").value === "" && found) {
+          el("x-price").value = found.close;
+          estimateCost();
+        }
+      }
+
+      function closeSell() {
+        sellingId = null;
+        el("sell-panel").hidden = true;
+      }
+
+      function estimateCost() {
+        const h = holdings.find((x) => x.id === sellingId);
+        const shares = parseFloat(el("x-shares").value);
+        const price = parseFloat(el("x-price").value);
+        if (costEdited || !h) return;
+        el("x-cost").value =
+          shares > 0 && price > 0
+            ? PF.costs({ stockId: h.stockId, info: stockInfo[h.stockId], shares, buy: h.costPrice, sell: price, buyDate: h.buyDate, sellDate: el("x-date").value }, settings)
+            : "";
+      }
+
+      function submitSell(e) {
+        e.preventDefault();
+        let next;
+        try {
+          next = PF.sell(holdings, trades, sellingId, {
+            shares: parseFloat(el("x-shares").value),
+            price: parseFloat(el("x-price").value),
+            date: el("x-date").value,
+            cost: parseFloat(el("x-cost").value),
+            tradeId: uid(),
+          });
+        } catch (err) {
+          return showError("sell-error", err.message);
+        }
+        if (!commit(next)) return showError("sell-error", SAVE_FAILED);
+        closeSell();
+      }
+
+      function undoTrade(id) {
+        const t = trades.find((x) => x.id === id);
+        if (!t || !confirm(`要取消 ${t.sellDate} 賣出 ${t.lot.stockId} 的紀錄，把 ${t.shares.toLocaleString("zh-TW")} 股放回持股嗎？`)) return;
+        if (!commit(PF.undo(holdings, trades, id))) alert(SAVE_FAILED);
+      }
+
+      // ── 總資金與手續費 ──────────────────────────────────────────────────────
+      function toggleSettings(open) {
+        el("settings-panel").hidden = !open;
+        el("settings-btn").setAttribute("aria-expanded", String(open));
+        if (!open) return;
+        el("s-capital").value = settings.capital ?? "";
+        el("s-discount").value = settings.discount;
+        el("s-minfee").value = settings.minFee;
+        showError("settings-error", "");
+        el("s-capital").focus();
+      }
+
+      function submitSettings(e) {
+        e.preventDefault();
+        const capital = optional("s-capital");
+        const discount = parseFloat(el("s-discount").value);
+        const minFee = parseFloat(el("s-minfee").value);
+        if (capital === undefined) return showError("settings-error", "總資金要大於 0，或留空");
+        if (!(discount > 0 && discount <= 10)) return showError("settings-error", "折數要在 0 到 10 之間");
+        if (!(minFee >= 0)) return showError("settings-error", "最低手續費不能是負的");
+        if (!commit({ settings: { capital, discount, minFee } })) return showError("settings-error", SAVE_FAILED);
+        toggleSettings(false);
       }
 
       // ── Render ──────────────────────────────────────────────────────────────
+      const signed = (v) => (v == null ? "—" : (v > 0 ? "+" : "") + fmtMoney(Math.round(v)));
+      const share = (v) => (v == null ? "—" : (v * 100).toFixed(1) + "%");
+      const bar = (name, width, text) =>
+        `<div class="pf-bar"><span>${escHtml(name)}</span><i><u style="width:${Math.min(100, Math.max(0, width * 100)).toFixed(1)}%"></u></i><b>${text}</b></div>`;
+
+      function renderAll() {
+        renderDone();
+        return renderHoldings();
+      }
+
+      function renderRisk(rows, sum, priceDates) {
+        const known = rows.filter((r) => r.risk > 0).sort((a, b) => b.risk - a.risk);
+        const withStop = rows.filter((r) => r.state === "ok" || r.state === "hit");
+        const notes = [];
+        if (sum.hit) notes.push(`${rows.filter((r) => r.state === "hit").map((r) => r.info?.name || r.h.stockId).join("、")} 已經在停損價或以下。`);
+        if (sum.noStop) notes.push(`${sum.noStop} 筆沒有填停損，沒算進來。`);
+        if (sum.noPrice) notes.push(`${sum.noPrice} 筆查無價格，沒算進來。`);
+        el("risk-body").innerHTML =
+          (withStop.length
+            ? `<p class="pf-big ${sum.risk > 0 ? "price-down" : ""}">${sum.risk > 0 ? "−" : ""}${fmtMoney(Math.round(sum.risk))}</p>` +
+              `<p>從市價跌到停損價的差額${sum.riskShare == null ? "" : `，占總資金 <b>${share(sum.riskShare)}</b>`}。跳空或跌停可能更多。</p>` +
+              known.map((r) => bar(r.info?.name || r.h.stockId, r.risk / sum.risk, settings.capital ? share(r.risk / settings.capital) : fmtMoney(Math.round(r.risk)))).join("")
+            : '<p class="pf-none">編輯持股、填上停損價，就會算出風險。</p>') +
+          notes.map((n) => `<p class="pf-warn">${escHtml(n)}</p>`).join("") +
+          (priceDates.length ? `<div class="hint-text">市價日期 ${priceDates.length > 1 ? `${priceDates[0]}～${priceDates[priceDates.length - 1]}` : priceDates[0]}</div>` : "");
+      }
+
+      function renderMix(sum) {
+        const cash = sum.cash;
+        const over = cash != null && cash < 0;
+        el("mix-body").innerHTML =
+          sum.groups.map((g) => bar(g.name, g.share, share(g.share))).join("") +
+          (cash != null && !over ? bar("現金", cash / settings.capital, share(cash / settings.capital)) : "") +
+          (over ? '<p class="pf-warn">持股市值超過你填的總資金，請更新總資金。</p>' : "") +
+          `<div class="hint-text">${settings.capital ? "占總資金比例。" : "占持股市值比例；填了總資金會改用總資金計算。"}</div>`;
+      }
+
+      function renderDone() {
+        el("done-area").hidden = trades.length === 0;
+        if (!trades.length) return;
+        const all = trades.map(PF.result).sort((a, b) => b.t.sellDate.localeCompare(a.t.sellDate));
+        const st = PF.stats(all);
+        const shown = doneAll ? all : all.slice(0, DONE_FIRST);
+        el("done-body").innerHTML =
+          `<p class="pf-big ${plClass(st.pl)}">${signed(st.pl)}</p>` +
+          `<p>${st.count} 筆，勝率 <b>${share(st.winRate)}</b>${st.payoff == null ? "" : `，平均賺賠比 <b>${st.payoff.toFixed(2)}</b>`}</p>` +
+          '<div class="table-container"><table><thead><tr><th>股票</th><th>賣出</th><th>損益</th><th>R 倍數</th><th><span class="visually-hidden">操作</span></th></tr></thead><tbody>' +
+          shown
+            .map(
+              ({ t, pl, pct, r }) =>
+                `<tr><td>${escHtml(t.lot.stockId)} ${escHtml(stockInfo[t.lot.stockId]?.name || "")}<span class="pf-sub">${escHtml(t.lot.tag || "未分類")}</span></td>` +
+                `<td>${escHtml(t.sellDate)}<span class="pf-sub">${t.shares.toLocaleString("zh-TW")} 股 @ ${fmtPrice(t.sellPrice)}</span></td>` +
+                `<td class="${plClass(pl)}">${signed(pl)}<span class="pf-sub">${fmtPct(pct)}</span></td><td>${r == null ? "—" : `${r > 0 ? "+" : ""}${r.toFixed(1)}R`}</td>` +
+                `<td><button type="button" class="btn btn-secondary" data-undo="${attr(t.id)}">還原</button></td></tr>`,
+            )
+            .join("") +
+          "</tbody></table></div>" +
+          (all.length > shown.length ? `<button type="button" class="btn" data-all>顯示全部 ${all.length} 筆</button>` : "") +
+          '<div class="hint-text">已扣手續費與稅。R 倍數＝損益 ÷ 買入均價到初始停損的金額，沒填停損就不算。</div>';
+        el("strat-body").innerHTML =
+          '<div class="table-container"><table><thead><tr><th>策略</th><th>筆數</th><th>勝率</th><th>已實現</th></tr></thead><tbody>' +
+          PF.byStrategy(all)
+            .map((x) => `<tr><td>${escHtml(x.name)}</td><td>${x.count}</td><td>${share(x.winRate)}</td><td class="${plClass(x.pl)}">${signed(x.pl)}</td></tr>`)
+            .join("") +
+          "</tbody></table></div>" +
+          '<div class="hint-text">分批賣出每次算一筆。少於 30 筆的勝率僅供參考。</div>';
+      }
+
       async function renderHoldings() {
-        document.getElementById("loading-msg").style.display = "none";
-        const tableWrap = document.getElementById("table-wrap");
-        const emptyState = document.getElementById("empty-state");
-        const summaryGrid = document.getElementById("summary-grid");
-
-        if (holdings.length === 0) {
-          tableWrap.style.display = "none";
-          summaryGrid.style.display = "none";
-          emptyState.style.display = "block";
-          return;
-        }
-
-        emptyState.style.display = "none";
-        tableWrap.style.display = "block";
-        summaryGrid.style.display = "grid";
-
-        const evalDate =
-          document.getElementById("eval-date").value || todayStr();
-        document.getElementById("th-eval-price").textContent =
-          `${evalDate} 市價`;
-
+        const seq = ++renderSeq;
+        const tableWrap = el("table-wrap");
+        const evalDate = el("eval-date").value || todayStr();
+        const list = holdings;
         const rows = await Promise.all(
-          holdings.map(async (h) => {
-            const info = stockInfo[h.stockId];
-            const history = await getHistory(h.stockId);
-            const found = findPriceOnOrBefore(history, evalDate);
-            const cost = h.shares * h.costPrice;
-            const marketValue = found ? h.shares * found.close : null;
-            const pl = marketValue != null ? marketValue - cost : null;
-            const plPct =
-              marketValue != null && cost > 0 ? (pl / cost) * 100 : null;
-            return { h, info, found, cost, marketValue, pl, plPct };
+          list.map(async (h) => {
+            const found = findPriceOnOrBefore(await getHistory(h.stockId), evalDate);
+            return { ...PF.evaluate(h, stockInfo[h.stockId], found ? found.close : null, evalDate, settings), priceDate: found && found.date };
           }),
         );
+        if (seq !== renderSeq) return; // 等價格時又有新的變更，讓後來的那次畫
 
-        const tbody = document.getElementById("holdings-tbody");
-        tbody.innerHTML = rows
-          .map(({ h, info, found, cost, marketValue, pl, plPct }) => {
-            const name = info ? info.name : "";
-            const priceCell = found
-              ? `${fmtPrice(found.close)}${found.date !== evalDate ? `<div class="no-data-tag">${found.date}</div>` : ""}`
-              : `<span class="no-data-tag">無資料</span>`;
+        el("loading-msg").style.display = "none";
+        const none = rows.length === 0;
+        tableWrap.style.display = none ? "none" : "block";
+        el("empty-state").style.display = none && !trades.length ? "block" : "none";
+        el("risk-area").hidden = none;
+        if (none) return;
+
+        const sum = PF.summarize(rows, settings.capital);
+        renderRisk(rows, sum, [...new Set(rows.map((r) => r.priceDate).filter(Boolean))].sort());
+        renderMix(sum);
+
+        el("th-eval-price").textContent = `${evalDate} 市價`;
+        el("holdings-tbody").innerHTML = rows
+          .map((r) => {
+            const h = r.h;
+            const price =
+              r.price == null
+                ? '<span class="no-data-tag">無資料</span>'
+                : `${fmtPrice(r.price)}${r.priceDate !== evalDate ? `<div class="no-data-tag">${escHtml(r.priceDate)}</div>` : ""}`;
+            const stop =
+              h.stop == null
+                ? '<span class="no-data-tag">未填</span>'
+                : `${fmtPrice(h.stop)}<span class="pf-sub">${r.price == null ? "" : r.state === "hit" ? "已到停損" : `距 ${share((r.price - h.stop) / r.price)}`}</span>`;
             return `<tr>
-              <td class="stock-cell"><span class="code">${escHtml(h.stockId)}</span><span class="name">${escHtml(name)}</span></td>
-              <td>${escHtml(h.buyDate)}</td>
-              <td>${fmtQty(h.shares, h.unit)}</td>
+              <td class="stock-cell"><span class="code">${escHtml(h.stockId)}</span><span class="name">${escHtml(r.info?.name || "")}</span>${h.tag ? `<span class="pf-sub">${escHtml(h.tag)}</span>` : ""}</td>
+              <td>${price}</td>
+              <td class="${plClass(r.pl)}">${signed(r.pl)}<span class="pf-sub">${fmtPct(r.plPct)}</span></td>
+              <td>${stop}</td>
+              <td>${r.risk == null || !settings.capital ? "—" : share(r.risk / settings.capital)}</td>
               <td>${fmtPrice(h.costPrice)}</td>
-              <td>${fmtMoney(cost)}</td>
-              <td>${priceCell}</td>
-              <td>${fmtMoney(marketValue)}</td>
-              <td class="${plClass(pl)}">${pl == null ? "—" : (pl > 0 ? "+" : "") + fmtMoney(pl)}</td>
-              <td class="${plClass(plPct)}">${fmtPct(plPct)}</td>
+              <td>${fmtQty(h.shares, h.unit)}</td>
+              <td>${fmtMoney(r.cost)}</td>
+              <td>${fmtMoney(r.value)}</td>
+              <td>${escHtml(h.buyDate)}</td>
               <td>
                 <div class="row-actions">
-                  <button class="btn-icon" title="編輯" onclick='openHoldingEditor(${JSON.stringify(h.id)})'>✏️</button>
-                  <button class="btn-icon" title="刪除" onclick='deleteHolding(${JSON.stringify(h.id)})'>🗑️</button>
+                  <button type="button" class="btn btn-secondary" data-sell="${attr(h.id)}">賣出</button>
+                  <button type="button" class="btn btn-secondary" data-edit="${attr(h.id)}">編輯</button>
+                  <button type="button" class="btn btn-secondary" data-del="${attr(h.id)}">刪除</button>
                 </div>
               </td>
             </tr>`;
           })
           .join("");
 
-        const totalCost = rows.reduce((s, r) => s + r.cost, 0);
-        const totalValue = rows.reduce((s, r) => s + (r.marketValue ?? 0), 0);
-        const hasAllPrices = rows.every((r) => r.marketValue != null);
-        const totalPl = hasAllPrices ? totalValue - totalCost : null;
-        const totalPct =
-          hasAllPrices && totalCost > 0 ? (totalPl / totalCost) * 100 : null;
-
-        document.getElementById("sum-cost").textContent = fmtMoney(totalCost);
-        document.getElementById("sum-value").textContent = hasAllPrices
-          ? fmtMoney(totalValue)
-          : `${fmtMoney(totalValue)}+`;
-        const sumPlEl = document.getElementById("sum-pl");
-        sumPlEl.textContent =
-          totalPl == null
-            ? "部分無資料"
-            : (totalPl > 0 ? "+" : "") + fmtMoney(totalPl);
-        sumPlEl.className = "value " + plClass(totalPl);
-        const sumPctEl = document.getElementById("sum-pct");
-        sumPctEl.textContent = fmtPct(totalPct);
-        sumPctEl.className = "value " + plClass(totalPct);
+        el("sum-cost").textContent = fmtMoney(sum.cost);
+        el("sum-value").textContent = fmtMoney(sum.value) + (sum.complete ? "" : "+");
+        el("sum-pl").textContent = sum.pl == null ? "部分無資料" : signed(sum.pl);
+        el("sum-pl").className = plClass(sum.pl);
+        const pct = sum.pl != null && sum.cost > 0 ? (sum.pl / sum.cost) * 100 : null;
+        el("sum-pct").textContent = fmtPct(pct);
+        el("sum-pct").className = plClass(pct);
       }
 
       function openHoldingEditor(id) {
@@ -681,7 +1009,29 @@
       document
         .getElementById("h-stock-id")
         .addEventListener("input", updateStockNameHint);
-      ["h-stock-id", "h-buy-date", "h-qty", "h-cost"].forEach((id) => {
+      el("holdings-tbody").addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        if (b.dataset.sell) openSell(b.dataset.sell);
+        if (b.dataset.edit) openHoldingEditor(b.dataset.edit);
+        if (b.dataset.del) deleteHolding(b.dataset.del);
+      });
+      el("done-body").addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        if (b.dataset.undo) undoTrade(b.dataset.undo);
+        if ("all" in b.dataset) {
+          doneAll = true;
+          renderDone();
+        }
+      });
+      el("sell-panel").addEventListener("submit", submitSell);
+      el("sell-cancel").addEventListener("click", closeSell);
+      ["x-date", "x-shares", "x-price"].forEach((id) => el(id).addEventListener("input", estimateCost));
+      el("x-cost").addEventListener("input", () => (costEdited = true));
+      el("settings-btn").addEventListener("click", () => toggleSettings(el("settings-panel").hidden));
+      el("settings-panel").addEventListener("submit", submitSettings);
+      ["h-stock-id", "h-buy-date", "h-qty", "h-cost", "h-stop", "h-init", "h-tag"].forEach((id) => {
         document.getElementById(id).addEventListener("keydown", (e) => {
           if (e.key === "Enter") submitForm();
           if (e.key === "Escape") closeFormPanel();
@@ -696,9 +1046,9 @@
       });
 
       (async function init() {
-        loadHoldings();
+        loadAll();
         await loadStockInfo();
-        renderHoldings();
+        renderAll();
 
         // Deep link from a stock detail page: portfolio?add=2330
         const addId = new URLSearchParams(location.search).get("add");

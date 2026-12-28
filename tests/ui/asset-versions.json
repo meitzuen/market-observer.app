@@ -36,8 +36,8 @@
     "hash": "8c2e199f184b0504"
   },
   "assets/econ-calendar.js": {
-    "v": "bills1",
-    "hash": "bfffc573e5f90ff3"
+    "v": "hold1",
+    "hash": "65fadb64c4691084"
   },
   "assets/feedback.js": {
     "v": "fb1",
@@ -98,6 +98,10 @@
   "assets/stock-chips.js": {
     "v": "member1",
     "hash": "302b8f86eb5eff37"
+  },
+  "assets/stock-events.js": {
+    "v": "events1",
+    "hash": "4a2308dcea704e66"
   },
   "assets/stock-signals.js": {
     "v": "signals1",

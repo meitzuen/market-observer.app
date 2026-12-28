@@ -331,6 +331,7 @@
     <script src="assets/capital.js?v=capital1"></script>
     <script src="assets/stock-signals.js?v=signals1"></script>
     <script src="assets/stock-chips.js?v=member1"></script>
+    <script src="assets/stock-events.js?v=events1"></script>
     <script src="assets/shell.js?v=member1"></script>
     <script src="assets/auth.js?v=member1"></script>
     <script src="assets/account.js?v=member1"></script>
@@ -473,6 +474,9 @@
         initWatchlistPicker(id);
         StockSignals.mount(document.getElementById("signal-overview"), { id, market, history }).catch((e) =>
           console.error("Signal overview failed:", e),
+        );
+        StockEvents.mount(document.getElementById("stock-events"), { id, market }).catch((e) =>
+          console.error("Stock events failed:", e),
         );
         StockChips.mount(document.getElementById("stock-chips"), document.getElementById("stock-brokers"), {
           id,
@@ -735,6 +739,7 @@
           </div>
 
           <div class="card" id="signal-overview" hidden></div>
+          <div class="card" id="stock-events" hidden></div>
           <div class="card" id="stock-chips" hidden></div>
           <div class="card" id="stock-brokers" hidden></div>
 

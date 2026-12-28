@@ -11,9 +11,11 @@
     usm: { label: "美股市場", color: "#b99cff" },
     er: { label: "財報與產業", color: "#f5b544" },
     bill: { label: "美國法案", color: "#7ddc9a" },
+    hold: { label: "持股事件", color: "#ff9ecb" },
   };
-  // 美國法案來自 us-bills.json，不在行事曆 API 裡，所以不能上傳，訂閱網址也不含。
-  const API_CATS = Object.keys(CATS).filter((k) => k !== "bill");
+  // 美國法案來自 us-bills.json、持股事件來自 events/upcoming.json，都不在行事曆 API 裡，
+  // 所以不能上傳，訂閱網址也不含。
+  const API_CATS = Object.keys(CATS).filter((k) => k !== "bill" && k !== "hold");
   const LABEL_TO_CAT = Object.fromEntries(Object.entries(CATS).map(([k, v]) => [v.label, k]));
   const FIELDS = ["date", "time", "category", "importance", "title", "note", "estimated", "source", "uid"];
 
