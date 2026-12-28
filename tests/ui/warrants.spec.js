@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { CORS } = require("./session");
 
 // Behaviour spec for the warrant pages: warrant-filter and premium-warrant.
 // Desktop only; asserts behaviours, not specific values.
@@ -14,7 +15,6 @@ test.describe("warrant pages behaviour", () => {
     return errors;
   }
 
-  const CORS = { "access-control-allow-origin": "*" };
 
   // The production filter API sends no CORS headers for localhost, so it is
   // served from a fixture. A volume lower bound >= 1e6 matches nothing.
@@ -39,11 +39,7 @@ test.describe("warrant pages behaviour", () => {
       if (route.request().method() === "OPTIONS") {
         return route.fulfill({
           status: 204,
-          headers: {
-            ...CORS,
-            "access-control-allow-headers": "*",
-            "access-control-allow-methods": "POST, OPTIONS",
-          },
+          headers: CORS,
         });
       }
       if (counter) counter.n++;

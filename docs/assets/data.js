@@ -14,7 +14,7 @@
   }
 
   // Fetch JSON with a timeout and retry. A 404 is final (the file will not
-  // appear on retry), everything else is retried `retries` times.
+  // appear on retry) and so is a refusal (401, 403), everything else is retried `retries` times.
   async function loadJSON(url, opts) {
     const o = Object.assign(
       { timeout: 10000, retries: 1, retryDelay: 400, fetchImpl: null },
@@ -36,7 +36,7 @@
         return await res.json();
       } catch (err) {
         lastErr = err;
-        if (err && err.status === 404) break;
+        if (err && [401, 403, 404].includes(err.status)) break;
         if (attempt < o.retries) await sleep(o.retryDelay);
       } finally {
         if (timer) clearTimeout(timer);

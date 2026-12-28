@@ -165,7 +165,7 @@
     status("載入中…");
     try {
       const url = F.FEEDBACK_URL + (filter ? "?status=" + encodeURIComponent(filter) : "");
-      const res = await UIAuth.apiFetch(url, { credentials: "omit" });
+      const res = await UIAuth.apiFetch(url);
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
       items = data.items || [];

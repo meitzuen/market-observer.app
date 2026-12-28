@@ -8,7 +8,7 @@
   const REMINDERS_URL = "https://market.smallplum.xyz/api/mktobs/site_config/reminders";
   const LAST_KEY = "mktobs_reminder_last"; // {at: ms, text}
   const SNOOZE_KEY = "mktobs_reminder_snooze"; // Taipei date (YYYY-MM-DD)
-  const TOKEN_KEY = "mktobs_id_token"; // admin Google ID token (auth.js)
+  const MEMBER_KEY = "mktobs_member"; // who is signed in (auth.js)
   const SHOW_DELAY_MS = 4000;
   const AUTO_HIDE_MS = 20000;
 
@@ -198,10 +198,8 @@
     }
 
     function start() {
-      const headers = {};
-      const token = store.get(TOKEN_KEY);
-      if (token) headers.Authorization = "Bearer " + token;
-      fetch(REMINDERS_URL, { credentials: "omit", headers })
+      // The admin also gets reminders marked 只在我登入時顯示.
+      fetch(REMINDERS_URL, { credentials: store.get(MEMBER_KEY) ? "include" : "omit" })
         .then((r) => (r.ok ? r.json() : null))
         .then((config) => {
           texts = activeItems(config);

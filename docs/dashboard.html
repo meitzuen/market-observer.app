@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="assets/ui.css?v=rulebox1" />
+    <link rel="stylesheet" href="assets/ui.css?v=member1" />
     <script src="assets/theme.js?v=palette2"></script>
     <style>
       .auth-card {
@@ -330,6 +330,13 @@
       .fbk-note { flex: 1 1 180px; min-width: 0; }
       .fbk-del:hover { color: var(--up); }
 
+      #acc-controls { border: 0; margin: 0; padding: 0; min-width: 0; }
+      .acc-signup { display: flex; align-items: center; gap: var(--s2); min-height: 44px; }
+      #acc-features { display: grid; gap: var(--s2); max-width: 480px; }
+      #acc-features label { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+      #acc-features select { min-height: 40px; padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); color: var(--text); font: inherit; }
+      #acc-warning { margin: var(--s2) 0 0; font-size: 13px; color: var(--accent); }
+
       .auth-error {
         margin-top: var(--s3);
         color: var(--up);
@@ -353,11 +360,12 @@
       <div class="loader" id="auth-loading">載入中…</div>
 
       <div class="card auth-card" id="auth-logged-out" hidden>
-        <h2 class="card-title">尚未登入</h2>
-        <p>請使用已加入白名單的 Google 帳號登入。</p>
+        <h2 class="card-title">管理者登入</h2>
+        <p>請使用管理者的 Google 帳號登入。</p>
         <div class="auth-error" id="auth-error" role="alert" hidden></div>
         <div class="auth-actions">
-          <div id="gsi-button"></div>
+          <div id="google-login"></div>
+          <button class="btn btn-secondary" type="button" id="switch-btn" hidden>登出這個帳號</button>
         </div>
       </div>
 
@@ -402,6 +410,21 @@
           <div id="theme-status" class="no-status" role="status">載入配色中…</div>
           <button id="theme-retry" type="button" hidden>重新載入</button>
         </div>
+      </section>
+      <section class="card" id="access" hidden aria-labelledby="acc-title">
+        <h2 class="card-title" id="acc-title">會員與功能層級</h2>
+        <p class="page-subtitle">決定訪客能不能註冊，以及哪些功能要登入或付費才能用。你自己不受限制。</p>
+        <fieldset id="acc-controls" disabled aria-label="會員與功能層級">
+          <label class="acc-signup"><input type="checkbox" id="acc-signup" /> 開放訪客用 Google 帳戶註冊</label>
+          <div id="acc-features"></div>
+          <p id="acc-warning" role="status"></p>
+          <div class="auth-actions">
+            <button class="btn btn-primary" type="button" id="acc-save" disabled>儲存</button>
+            <button class="btn btn-secondary" type="button" id="acc-revert" disabled>取消變更</button>
+          </div>
+        </fieldset>
+        <div class="no-status" id="acc-status" role="status"></div>
+        <button class="btn" type="button" id="acc-retry" hidden>重新載入</button>
       </section>
       <section class="card" id="feedback" hidden aria-labelledby="fbk-title">
         <div class="fbk-head">
@@ -463,13 +486,15 @@
     </main>
 
     <script src="assets/data.js"></script>
-    <script src="assets/shell.js?v=bills1"></script>
-    <script src="assets/auth.js"></script>
+    <script src="assets/shell.js?v=member1"></script>
+    <script src="assets/auth.js?v=member1"></script>
+    <script src="assets/account.js?v=member1"></script>
     <script src="assets/dashboard-theme.js?v=e2ead8a"></script>
-    <script src="assets/reminders.js?v=rmd1"></script>
-    <script src="assets/dashboard-reminders.js?v=rmd1"></script>
+    <script src="assets/reminders.js?v=rmd2"></script>
+    <script src="assets/dashboard-reminders.js?v=member1"></script>
     <script src="assets/feedback.js?v=fb1"></script>
-    <script src="assets/dashboard-feedback.js?v=fb1"></script>
+    <script src="assets/dashboard-feedback.js?v=member1"></script>
+    <script src="assets/dashboard-access.js?v=member1"></script>
     <script>
       const $ = (id) => document.getElementById(id);
 
@@ -481,6 +506,7 @@
         $("nav-order").hidden = which !== "in";
         $("reminders").hidden = which !== "in";
         $("feedback").hidden = which !== "in";
+        $("access").hidden = which !== "in";
         if (which !== "error") $("auth-state").innerHTML = "";
       }
 
@@ -496,12 +522,6 @@
         try {
           me = await UIAuth.me({ force });
         } catch (e) {
-          if (e.status === 403) {
-            // Signed in with Google, but the account is not on the allowlist.
-            showAuthError("此 Google 帳號不在白名單內，請改用其他帳號再試一次。");
-            show("out");
-            return;
-          }
           $("auth-loading").hidden = true;
           UIData.renderState($("auth-state"), "error", {
             message: "無法確認登入狀態",
@@ -509,6 +529,8 @@
           });
           return;
         }
+        $("switch-btn").hidden = !me;
+        $("google-login").hidden = !!me;
         if (me && me.admin) {
           showAuthError("");
           $("user-email").textContent = me.email; // text, never HTML
@@ -516,8 +538,10 @@
           ThemeEditor.open();
           ReminderEditor.open();
           FeedbackAdmin.open();
+          AccessEditor.open();
           loadOrder();
         } else {
+          showAuthError(me ? me.email + " 沒有管理權限。登出後可改用管理者帳號登入。" : "");
           show("out");
         }
       }
@@ -678,15 +702,18 @@
         renderOrder();
       });
 
-      $("logout-btn").addEventListener("click", () => {
-        UIAuth.logout();
-        showAuthError("");
-        show("out");
-      });
-
-      UIAuth.renderSignIn($("gsi-button"), () => check(true)).catch((e) => {
-        showAuthError(e.message);
-      });
+      async function logout() {
+        try {
+          await UIAuth.logout();
+        } catch (e) {
+          UIData.renderState($("auth-state"), "error", { message: "登出沒有成功", onRetry: logout });
+          return;
+        }
+        check(false);
+      }
+      $("logout-btn").addEventListener("click", logout);
+      $("switch-btn").addEventListener("click", logout);
+      $("google-login").innerHTML = Account.googleButtonHtml();
 
       check(false);
     </script>

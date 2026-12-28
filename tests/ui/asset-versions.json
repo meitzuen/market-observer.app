@@ -1,4 +1,12 @@
 {
+  "assets/account.js": {
+    "v": "member1",
+    "hash": "ec29639f059f4c2b"
+  },
+  "assets/auth.js": {
+    "v": "member1",
+    "hash": "f001ea927312146f"
+  },
   "assets/bollinger-screener.css": {
     "v": "palette2",
     "hash": "394024de9f49024d"
@@ -11,13 +19,17 @@
     "v": "srgb1",
     "hash": "edac392fa426df57"
   },
+  "assets/dashboard-access.js": {
+    "v": "member1",
+    "hash": "97506592d6878c85"
+  },
   "assets/dashboard-feedback.js": {
-    "v": "fb1",
-    "hash": "482fa8bc833e8f25"
+    "v": "member1",
+    "hash": "f2e15e888b05794c"
   },
   "assets/dashboard-reminders.js": {
-    "v": "rmd1",
-    "hash": "5ee396e37b687db3"
+    "v": "member1",
+    "hash": "07b001814dec1e9f"
   },
   "assets/dashboard-theme.js": {
     "v": "e2ead8a",
@@ -64,8 +76,8 @@
     "hash": "e62d3b4a586e592c"
   },
   "assets/reminders.js": {
-    "v": "rmd1",
-    "hash": "d533d080b46b694d"
+    "v": "rmd2",
+    "hash": "fcf325f757a52ac2"
   },
   "assets/replay-page.js": {
     "v": "1",
@@ -80,12 +92,12 @@
     "hash": "a3d6a994ac0adabd"
   },
   "assets/shell.js": {
-    "v": "bills1",
-    "hash": "ee76e250008e2a41"
+    "v": "member1",
+    "hash": "36c9320907ae6711"
   },
   "assets/stock-chips.js": {
-    "v": "chips1",
-    "hash": "2c6f3763916f7c57"
+    "v": "member1",
+    "hash": "302b8f86eb5eff37"
   },
   "assets/stock-signals.js": {
     "v": "signals1",
@@ -100,8 +112,8 @@
     "hash": "0d90084fb9a47fb3"
   },
   "assets/ui.css": {
-    "v": "rulebox1",
-    "hash": "9cc2faf647a976f5"
+    "v": "member1",
+    "hash": "993469efa2fc65cb"
   },
   "assets/us-bills.js": {
     "v": "bills1",

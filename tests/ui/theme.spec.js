@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
+const { signIn: signInAs } = require("./session");
 const url = "**/data/theme.json";
-const token = "e30." + Buffer.from(JSON.stringify({ exp: 4102444800 })).toString("base64url") + ".sig";
 const blue = {
   bg: "#07111f", surface: "#102139", text: "#e5f1ff", accent: "#70beff", up: "#ff8083", down: "#41dda3",
 };
@@ -83,10 +83,7 @@ test("period controls still work if the chart library is unavailable", async ({ 
 });
 
 async function signIn(page) {
-  await page.addInitScript((t) => localStorage.setItem("mktobs_id_token", t), token);
-  await page.route("**/api/mktobs/auth/me", (r) => r.fulfill({
-    headers: { "access-control-allow-origin": "*" }, json: { email: "admin@example.com", admin: true },
-  }));
+  await signInAs(page);
   await page.goto("/dashboard");
   await expect(page.locator("#site-theme")).toBeVisible();
 }
@@ -95,7 +92,7 @@ test("admin previews, publishes to a new visitor and restores defaults", async (
   let data = { colors: null };
   await page.route(url, (r) => {
     if (r.request().method() === "PUT") {
-      expect(r.request().headers().authorization).toBe("Bearer " + token);
+      expect(r.request().headers()["x-requested-with"]).toBe("mktobs");
       data = r.request().postDataJSON();
     }
     return r.fulfill({ json: data });
