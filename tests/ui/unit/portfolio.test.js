@@ -97,3 +97,33 @@ test("store reads the old holdings format and survives broken data", () => {
   assert.deepEqual([broken.holdings, broken.trades, broken.settings.discount], [[], [], 10]);
   assert.deepEqual(P.store(null).load().holdings, []);
 });
+
+test("account store sends the revision it read and reports the status of a refusal", async () => {
+  const calls = [];
+  let status = 200;
+  const auth = {
+    API_BASE: "https://api",
+    sessionFetch: async (url, init) => {
+      calls.push([url, init]);
+      return { ok: status === 200, status, json: async () => ({ holdings: [lot], trades: [], settings: S, rev: calls.length }) };
+    },
+  };
+  const st = P.accountStore(auth);
+  assert.deepEqual(await st.load(), { holdings: [lot], trades: [], settings: S });
+  await st.save({ holdings: [], trades: [], settings: S });
+  assert.equal(calls[1][0], "https://api/api/mktobs/portfolio");
+  assert.equal(JSON.parse(calls[1][1].body).rev, 1);
+  status = 409;
+  await assert.rejects(st.save({ holdings: [], trades: [], settings: S }), { status: 409 });
+  assert.equal(JSON.parse(calls[2][1].body).rev, 2);
+});
+
+test("merge keeps the account's rows and settings, and adds only new ids", () => {
+  const none = { capital: null, discount: 10, minFee: 20 };
+  const local = { holdings: [{ ...lot, shares: 1 }, { ...lot, id: "h2" }], trades: [{ id: "t" }], settings: S };
+  const m = P.merge({ holdings: [lot], trades: [], settings: none }, local);
+  assert.deepEqual(m.holdings.map((h) => [h.id, h.shares]), [["h1", 2000], ["h2", 2000]]);
+  assert.equal(m.trades.length, 1);
+  assert.equal(m.settings, none);
+  assert.equal(P.merge({ holdings: [], trades: [], settings: none }, local).settings, S);
+});

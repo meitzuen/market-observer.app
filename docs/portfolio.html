@@ -249,6 +249,14 @@
         margin-bottom: var(--s4);
       }
 
+      #account-status:not(:empty) {
+        margin-bottom: var(--s4);
+      }
+
+      #account-status .banner {
+        flex-wrap: wrap;
+      }
+
       #stock-info-status .banner {
         border-radius: var(--radius);
         justify-content: flex-start;
@@ -273,6 +281,7 @@
       </div>
 
       <div id="stock-info-status"></div>
+      <div id="account-status"></div>
 
       <div class="pf-two" id="risk-area" hidden>
         <section class="card" aria-labelledby="risk-title">
@@ -474,13 +483,19 @@
           <div id="strat-body"></div>
         </section>
       </div>
-      <p class="hint-text">持股與交易紀錄只存在這台裝置的瀏覽器，清除瀏覽資料就會消失。未實現損益已扣預估手續費與稅，股利與除權息沒有算進來。</p>
+      <p class="hint-text"><span id="where-note">持股與交易紀錄只存在這台裝置的瀏覽器，清除瀏覽資料就會消失。</span>未實現損益已扣預估手續費與稅，股利與除權息沒有算進來。</p>
+      <div id="login-offer" hidden>
+        <p class="hint-text">登入後可以存到帳號，換裝置也看得到。</p>
+        <div id="login-button"></div>
+      </div>
     </main>
 
     <script src="assets/data.js"></script>
     <script src="assets/shell.js?v=member1"></script>
+    <script src="assets/auth.js?v=member1"></script>
+    <script src="assets/account.js?v=member1"></script>
     <script src="assets/fmt.js"></script>
-    <script src="assets/portfolio.js"></script>
+    <script src="assets/portfolio.js?v=account1"></script>
     <script>
       // ── Storage keys ────────────────────────────────────────────────────────
       const EVAL_DATE_KEY = "portfolio_eval_date";
@@ -490,6 +505,10 @@
       const TAGS = ["跳空", "VCP", "頭肩底", "爆量長紅", "布林", "動能", "RSI(2) 超跌", "帶量突破", "處置"];
       const DONE_FIRST = 10;
       let store = null;
+      let member = null; // 登入的會員；null 代表資料在這台瀏覽器
+      let ready = false; // 資料讀到了才能改，免得用空白蓋掉帳號裡的紀錄
+      let saving = false;
+      let loadSeq = 0;
       let holdings = [];
       let trades = [];
       let settings = { capital: null, discount: 10, minFee: 20 };
@@ -505,35 +524,129 @@
         return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
       }
 
-      function loadAll() {
+      function localStore() {
         let storage = null;
         try {
           storage = window.localStorage;
         } catch (e) {
           console.error("瀏覽器不允許存資料：", e);
         }
-        store = PF.store(storage);
-        ({ holdings, trades, settings } = store.load());
+        return PF.store(storage);
       }
 
-      // 存不進去（空間滿、無痕模式）就還原畫面上的資料並回報
-      function commit(next) {
+      // 行事曆的「持股事件」只需要代號；記下來是誰的，登出後就不再使用
+      function rememberIds() {
+        try {
+          if (member) localStorage.setItem(PF.KEYS.account, JSON.stringify({ email: member.email, ids: [...new Set(holdings.map((h) => h.stockId))] }));
+          else localStorage.removeItem(PF.KEYS.account);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      function status(kind, text, buttons) {
+        const box = document.getElementById("account-status");
+        box.innerHTML = kind
+          ? `<div class="banner banner-${kind}" role="${kind === "error" ? "alert" : "status"}"><span></span>${(buttons || []).map(([label], i) => `<button type="button" class="btn btn-secondary" data-i="${i}">${label}</button>`).join("")}</div>`
+          : "";
+        if (!kind) return;
+        box.querySelector("span").textContent = text;
+        box.querySelectorAll("button").forEach((b) => b.addEventListener("click", buttons[+b.dataset.i][1]));
+      }
+
+      // 登入時讀帳號，沒登入讀瀏覽器。讀不到帳號時不拿瀏覽器的資料充數。
+      async function loadAll() {
+        const seq = ++loadSeq;
+        ready = false;
+        status(null);
+        try {
+          const m = await UIAuth.me();
+          const next = m ? PF.accountStore(UIAuth) : localStore();
+          const data = await next.load();
+          if (seq !== loadSeq) return;
+          member = m;
+          store = next;
+          ({ holdings, trades, settings } = data);
+        } catch (e) {
+          if (seq !== loadSeq) return;
+          console.error("讀取帳號資料失敗：", e);
+          document.getElementById("loading-msg").style.display = "none";
+          status("error", "帳號裡的持股暫時讀不到。", [["重試", loadAll]]);
+          return;
+        }
+        ready = true;
+        rememberIds();
+        document.getElementById("where-note").textContent = member
+          ? `持股與交易紀錄存在你的帳號（${member.email}）。`
+          : "持股與交易紀錄只存在這台裝置的瀏覽器，清除瀏覽資料就會消失。";
+        if (member) offerImport();
+        offerLogin();
+        return renderAll();
+      }
+
+      async function offerLogin() {
+        const box = document.getElementById("login-offer");
+        box.hidden = !!member || !window.Account || !(await Account.signupOpen()) || !!member;
+        if (!box.hidden) document.getElementById("login-button").innerHTML = Account.googleButtonHtml();
+      }
+
+      function offerImport() {
+        const local = localStore().load();
+        const n = local.holdings.length;
+        const t = local.trades.length;
+        if (!n && !t) return;
+        status("warn", `這台瀏覽器還有 ${n} 筆持股、${t} 筆交易紀錄，要移到你的帳號嗎？移好後瀏覽器裡的會清掉。`, [
+          ["移到帳號", importLocal],
+          ["先不要", () => status(null)],
+        ]);
+      }
+
+      async function importLocal() {
+        const local = localStore().load();
+        const failed = await commit(PF.merge({ holdings, trades, settings }, local));
+        if (failed) return status("error", failed, [["重試", importLocal]]);
+        localStore().clear(); // 帳號確認存好了才清
+        status(null);
+      }
+
+      // 存檔。成功回傳 null，失敗回傳要給使用者看的說明，畫面維持原來的資料。
+      async function commit(next) {
+        if (!ready) return "資料還沒讀到，請稍後再試";
+        if (saving) return "上一個變更還在儲存，請稍候";
         const before = { holdings, trades, settings };
         const after = { ...before, ...next };
+        const seq = loadSeq;
+        saving = true;
         try {
-          store.save(after);
+          const saved = await store.save(after);
+          if (seq !== loadSeq) return null;
+          ({ holdings, trades, settings } = saved || after);
         } catch (e) {
           console.error("存檔失敗：", e);
+          if (member) {
+            if (e.status === 409) {
+              await loadAll();
+              return "另一台裝置剛改過，已載入最新資料，請再做一次";
+            }
+            if (e.status === 401) {
+              status("error", "登入已過期，重新登入後才能存檔。", [["重新登入", () => UIAuth.login()]]);
+              return "登入已過期，這次的變更沒有保存";
+            }
+            if (e.status === 422) return "有資料不符合格式，沒有存進帳號";
+            return "連不上伺服器，這次的變更沒有保存";
+          }
           try {
             store.save(before);
           } catch (e2) {
             console.error(e2);
           }
-          return false;
+          return "存不進瀏覽器，這次的變更沒有保存";
+        } finally {
+          saving = false;
         }
-        ({ holdings, trades, settings } = after);
+        rememberIds();
         renderAll();
-        return true;
+        return null;
       }
 
       function uid() {
@@ -692,7 +805,6 @@
         document.getElementById("h-cost").value = found.close;
       }
 
-      const SAVE_FAILED = "存不進瀏覽器，這次的變更沒有保存";
       const attr = (v) => escHtml(v).replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
       // 選填的價格：空白 → null，不合理 → undefined
@@ -710,7 +822,7 @@
         errDiv.style.display = "block";
       }
 
-      function submitForm() {
+      async function submitForm() {
         const id = document.getElementById("h-stock-id").value.trim();
         const buyDate = document.getElementById("h-buy-date").value;
         const unit = document.getElementById("h-unit").value;
@@ -738,11 +850,12 @@
         const next = editingId
           ? holdings.map((h) => (h.id === editingId ? { ...h, ...fields } : h))
           : [...holdings, { id: uid(), ...fields }];
-        if (!commit({ holdings: next })) return showFormError(SAVE_FAILED);
+        const failed = await commit({ holdings: next });
+        if (failed) return showFormError(failed);
         closeFormPanel();
       }
 
-      function deleteHolding(id) {
+      async function deleteHolding(id) {
         const h = holdings.find((x) => x.id === id);
         if (!h) return;
         const name = stockInfo[h.stockId]?.name || h.stockId;
@@ -754,7 +867,8 @@
           return;
         if (sellingId === id) closeSell();
         if (editingId === id) closeFormPanel();
-        if (!commit({ holdings: holdings.filter((x) => x.id !== id) })) alert(SAVE_FAILED);
+        const failed = await commit({ holdings: holdings.filter((x) => x.id !== id) });
+        if (failed) status("error", failed);
       }
 
       // ── 賣出 ────────────────────────────────────────────────────────────────
@@ -804,7 +918,7 @@
             : "";
       }
 
-      function submitSell(e) {
+      async function submitSell(e) {
         e.preventDefault();
         let next;
         try {
@@ -818,14 +932,16 @@
         } catch (err) {
           return showError("sell-error", err.message);
         }
-        if (!commit(next)) return showError("sell-error", SAVE_FAILED);
+        const failed = await commit(next);
+        if (failed) return showError("sell-error", failed);
         closeSell();
       }
 
-      function undoTrade(id) {
+      async function undoTrade(id) {
         const t = trades.find((x) => x.id === id);
         if (!t || !confirm(`要取消 ${t.sellDate} 賣出 ${t.lot.stockId} 的紀錄，把 ${t.shares.toLocaleString("zh-TW")} 股放回持股嗎？`)) return;
-        if (!commit(PF.undo(holdings, trades, id))) alert(SAVE_FAILED);
+        const failed = await commit(PF.undo(holdings, trades, id));
+        if (failed) status("error", failed);
       }
 
       // ── 總資金與手續費 ──────────────────────────────────────────────────────
@@ -840,7 +956,7 @@
         el("s-capital").focus();
       }
 
-      function submitSettings(e) {
+      async function submitSettings(e) {
         e.preventDefault();
         const capital = optional("s-capital");
         const discount = parseFloat(el("s-discount").value);
@@ -848,7 +964,8 @@
         if (capital === undefined) return showError("settings-error", "總資金要大於 0，或留空");
         if (!(discount > 0 && discount <= 10)) return showError("settings-error", "折數要在 0 到 10 之間");
         if (!(minFee >= 0)) return showError("settings-error", "最低手續費不能是負的");
-        if (!commit({ settings: { capital, discount, minFee } })) return showError("settings-error", SAVE_FAILED);
+        const failed = await commit({ settings: { capital, discount, minFee } });
+        if (failed) return showError("settings-error", failed);
         toggleSettings(false);
       }
 
@@ -1046,9 +1163,12 @@
       });
 
       (async function init() {
-        loadAll();
         await loadStockInfo();
-        renderAll();
+        await loadAll();
+        // 登入狀態變了（例如登入過期）就換成對應的資料
+        UIAuth.onChange(() => {
+          if ((UIAuth.hint()?.email ?? null) !== (member?.email ?? null)) loadAll();
+        });
 
         // Deep link from a stock detail page: portfolio?add=2330
         const addId = new URLSearchParams(location.search).get("add");
