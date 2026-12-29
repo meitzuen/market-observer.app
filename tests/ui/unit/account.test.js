@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { gateContent, isFresh } = require("../../../docs/assets/account.js");
+const { gateContent, isFresh, loginErrorText } = require("../../../docs/assets/account.js");
 
 const chips = { name: "籌碼", desc: "說明" };
 
@@ -18,4 +18,10 @@ test("a remembered signup state expires after five minutes", () => {
   assert.equal(isFresh({ signup_open: true, at: 1000 }, 1000 + 299999), true);
   assert.equal(isFresh({ signup_open: true, at: 1000 }, 1000 + 300000), false);
   assert.equal(isFresh({ signup_open: true, at: 5000 }, 1000), false); // clock moved back
+});
+
+test("each reason for a failed login has its own explanation; unknown ones get the general one", () => {
+  const texts = ["cancelled", "google_failed", "forbidden"].map(loginErrorText);
+  assert.equal(new Set(texts).size, 3);
+  assert.equal(loginErrorText("<b>"), texts[2]);
 });
