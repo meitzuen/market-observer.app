@@ -13,9 +13,9 @@ test("the prompt offers a login only when it can work", () => {
   assert.match(gateContent(403, true, chips).title, /付費/);
 });
 
-test("a remembered signup state expires after an hour", () => {
+test("a remembered signup state expires after five minutes", () => {
   assert.equal(isFresh(null, 0), false);
-  assert.equal(isFresh({ signup_open: true, at: 1000 }, 1000 + 3599999), true);
-  assert.equal(isFresh({ signup_open: true, at: 1000 }, 1000 + 3600000), false);
+  assert.equal(isFresh({ signup_open: true, at: 1000 }, 1000 + 299999), true);
+  assert.equal(isFresh({ signup_open: true, at: 1000 }, 1000 + 300000), false);
   assert.equal(isFresh({ signup_open: true, at: 5000 }, 1000), false); // clock moved back
 });

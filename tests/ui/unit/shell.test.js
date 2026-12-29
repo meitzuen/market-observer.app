@@ -157,3 +157,10 @@ test("hidden pages keep their place in a saved order", () => {
   const g = Shell.applyNavOrder(Shell.NAV, order).find((x) => x.label === "技術");
   assert.deepEqual(g.items.slice(0, 2).map((it) => [it.href, !!it.hidden]), [["vcp", false], ["gap", true]]);
 });
+
+test("only the market pages and the dashboard are open without signing in", () => {
+  const open = Shell.NAV.flatMap((g) => g.items).filter((it) => !Shell.needsLogin(it.href, false)).map((it) => it.href);
+  assert.deepEqual(open, ["./", "twse", "tpex", "dashboard"]);
+  assert.equal(Shell.needsLogin("stock", false), true);
+  assert.equal(Shell.needsLogin("stock", true), false);
+});

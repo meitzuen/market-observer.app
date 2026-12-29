@@ -209,7 +209,13 @@
     };
   }
 
-  const api = { NAV, NAV_ORDER_URL, NAV_ORDER_KEY, applyNavOrder, visibleNav, navToOrder, currentNav: () => NAV, setNavOrder: function () { }, searchPages, searchStocks, latestDate, isStale, mount: function () { } };
+  // ---- pages that need signing in -------------------------------------------
+
+  // Open to everyone. /dashboard has its own login; every other page needs one.
+  const OPEN_PAGES = ["./", "twse", "tpex", "dashboard"];
+  const needsLogin = (page, isMember) => !isMember && !OPEN_PAGES.includes(page);
+
+  const api = { NAV, needsLogin, NAV_ORDER_URL, NAV_ORDER_KEY, applyNavOrder, visibleNav, navToOrder, currentNav: () => NAV, setNavOrder: function () { }, searchPages, searchStocks, latestDate, isStale, mount: function () { } };
 
   // ---- DOM (browser only) ---------------------------------------------------
 
@@ -230,6 +236,9 @@
         return null;
       }
     }
+
+    // The session cookie does not reach a local preview, so nothing is gated there.
+    const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 
     const loadJSON = (url) =>
       global.UIData
@@ -257,22 +266,41 @@
       }
     };
 
-    // Drawn from what auth.js and account.js remembered, so it is right on the
-    // first paint. Nobody is offered a login while signing up is closed; the
-    // admin signs in on /dashboard.
+    // Drawn from what auth.js remembered, so it is right on the first paint.
     function accountHtml() {
       const member = readStored("mktobs_member");
       if (member && typeof member.email === "string") {
         return `<button class="account-avatar" type="button" data-account-menu aria-label="帳號選單" aria-expanded="false">${esc(member.email.charAt(0).toUpperCase())}</button>`;
       }
-      const access = readStored("mktobs_access");
-      if (!access || access.signup_open !== true) return "";
       return '<button class="login-btn" type="button" data-google-login aria-label="登入"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4.5-7 8-7s7 2 8 7"/></svg><span>登入</span></button>';
     }
 
+    // Called when the signed-in member changes.
     function refreshAccount() {
       const el = document.querySelector("#site-header [data-account]");
       if (el) el.innerHTML = accountHtml();
+      const gated = document.documentElement.classList.contains("members-only");
+      // The page was laid out while hidden (charts have no size): start it afresh.
+      if (gated && !needsLogin(currentPage(), isMember())) location.reload();
+      else gatePage();
+    }
+
+    const isMember = () => typeof (readStored("mktobs_member") || {}).email === "string";
+
+    // Covers the whole page with the login prompt; account.js fills it in. This is
+    // presentation only: the data files stay public.
+    function gatePage() {
+      const page = currentPage();
+      if (LOCAL || !needsLogin(page, isMember()) || document.querySelector(".page-gate")) return;
+      const item = NAV.flatMap((g) => g.items).find((it) => it.href === page);
+      const el = document.createElement("main");
+      el.className = "page-gate container";
+      el.dataset.name = item ? item.label : page === "stock" ? "個股資料" : "這個頁面";
+      el.innerHTML = '<div class="card"><p>這個頁面需要登入。</p></div>';
+      document.documentElement.classList.add("members-only");
+      document.getElementById("site-header").insertAdjacentElement("afterend", el);
+      // Already loaded on pages that include it themselves; otherwise it does this on load.
+      if (global.Account) global.Account.fillPageGate();
     }
 
     function headerHtml(current) {
@@ -554,6 +582,7 @@
         renderHeader(host);
         const main = document.querySelector("#main, .container, .page, main");
         if (main && !main.id) main.id = "main";
+        gatePage();
         bindShortcuts();
         refreshNavOrder();
         loadAccount();
@@ -611,7 +640,7 @@
     function loadAccount() {
       const wanted = [];
       if (!global.UIAuth) wanted.push("auth.js?v=member1");
-      if (!global.Account) wanted.push("account.js?v=member1");
+      if (!global.Account) wanted.push("account.js?v=members2");
       wanted.forEach((path) => {
         const s = document.createElement("script");
         s.src = assetUrl(path);

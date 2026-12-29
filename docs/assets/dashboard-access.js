@@ -89,7 +89,7 @@
       draft = toDraft(saved);
       Account.saveAccess(saved.signup_open);
       render();
-      status("已儲存，訪客最慢約一小時後看到登入按鈕的變化");
+      status("已儲存，訪客最慢約五分鐘後看到變化");
     } catch (e) {
       status("儲存失敗（" + e.message + "），請稍後再試", true);
     } finally {

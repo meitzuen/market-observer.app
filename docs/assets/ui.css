@@ -922,6 +922,17 @@ button.account-avatar {
 .google-btn[hidden] {
   display: none;
 }
+/* shell.js covers pages that need signing in; the page itself stays hidden. */
+.members-only body > :not(#site-header, #site-footer, .page-gate, .search-overlay, .banner) {
+  display: none !important;
+}
+.page-gate {
+  padding-top: var(--s5);
+}
+.page-gate .gate-art,
+.page-gate .gate-body {
+  min-height: 340px;
+}
 .gate {
   display: grid;
   overflow: hidden;

@@ -1,7 +1,7 @@
 {
   "assets/account.js": {
-    "v": "member1",
-    "hash": "ec29639f059f4c2b"
+    "v": "members2",
+    "hash": "ee7885b2e2ef4128"
   },
   "assets/auth.js": {
     "v": "member1",
@@ -20,8 +20,8 @@
     "hash": "edac392fa426df57"
   },
   "assets/dashboard-access.js": {
-    "v": "member1",
-    "hash": "97506592d6878c85"
+    "v": "members2",
+    "hash": "a06ce526cbcca5ca"
   },
   "assets/dashboard-feedback.js": {
     "v": "member1",
@@ -96,8 +96,8 @@
     "hash": "a3d6a994ac0adabd"
   },
   "assets/shell.js": {
-    "v": "member1",
-    "hash": "36c9320907ae6711"
+    "v": "members2",
+    "hash": "317a78adae73573b"
   },
   "assets/stock-chips.js": {
     "v": "member1",
@@ -120,8 +120,8 @@
     "hash": "0d90084fb9a47fb3"
   },
   "assets/ui.css": {
-    "v": "member1",
-    "hash": "993469efa2fc65cb"
+    "v": "members2",
+    "hash": "a2e53ee2c50d7cbc"
   },
   "assets/us-bills.js": {
     "v": "bills1",
