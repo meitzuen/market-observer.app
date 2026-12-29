@@ -40,6 +40,7 @@ US_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=3mo&i
 US = {"ixic": ("%5EIXIC", "那斯達克"), "sox": ("%5ESOX", "費城半導體"), "tsm": ("TSM", "台積電 ADR"), "vix": ("%5EVIX", "VIX")}
 KEEP_DAYS = 250
 CHUNK = 28  # 期交所一次最多查一個月
+MAX_UNPUBLISHED = 3  # 迄日還沒公布時，最多往前縮幾天
 TAIPEI = timezone(timedelta(hours=8))
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -114,7 +115,8 @@ def parse_oi(text):
         v = num(r["多空未平倉口數淨額"])
         if who and v is not None:
             out.setdefault(iso(r["日期"]), {})[who] = v
-    return {d: {"oi": v} for d, v in out.items()}
+    # 收盤後、正式公布前，期交所會先給一列全是 0 的未平倉
+    return {d: {"oi": v} for d, v in out.items() if any(v.values())}
 
 
 def parse_pcr(text):
@@ -155,9 +157,19 @@ TAIFEX_SOURCES = [
 
 
 def fetch_taifex(session, path, params, parser, start, end):
-    span = {"queryStartDate": f"{start:%Y/%m/%d}", "queryEndDate": f"{end:%Y/%m/%d}"}
-    res = request(session, "POST", f"{TAIFEX}/{path}", data={**params, **span})
-    return parser(res.content.decode("cp950", errors="replace"))
+    """三大法人未平倉的迄日只要還沒公布（例如早上查當天），整段都回錯誤網頁，所以往前縮再查。"""
+    for back in range(MAX_UNPUBLISHED + 1):
+        last = end - timedelta(days=back)
+        if last < start:
+            return {}
+        span = {"queryStartDate": f"{start:%Y/%m/%d}", "queryEndDate": f"{last:%Y/%m/%d}"}
+        raw = request(session, "POST", f"{TAIFEX}/{path}", data={**params, **span}).content
+        page = raw.decode("utf-8", errors="replace")  # 錯誤網頁是 UTF-8，CSV 是 cp950
+        if "查無資料" in page:
+            return {}
+        if "DateTime error" not in page:
+            return parser(raw.decode("cp950", errors="replace"))
+    raise FetchError(f"往前縮 {MAX_UNPUBLISHED} 天仍回日期錯誤")
 
 
 # ---- 證交所、櫃買中心（每天一個請求） ----------------------------------------

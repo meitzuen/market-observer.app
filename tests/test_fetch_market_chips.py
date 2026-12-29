@@ -21,6 +21,33 @@ def test_oi_and_wrong_header():
         m.parse_oi("<html>維護中</html>")
 
 
+def test_oi_placeholder_zeros_are_not_data():
+    text = "日期,身份別,多空未平倉口數淨額\n2026/12/28,投信,5\n2026/12/29,投信,0\n2026/12/29,外資及陸資,0\n"
+    assert list(m.parse_oi(text)) == ["2026-12-28"]
+
+
+def test_taifex_end_date_shrinks_until_published(monkeypatch):
+    asked = []
+
+    def fake(session, method, url, data):
+        asked.append(data["queryEndDate"])
+        text = "日期,身份別,多空未平倉口數淨額\n2026/12/28,投信,5\n".encode("cp950")
+        if data["queryEndDate"] > "2026/12/28":
+            text = 'alert("日期時間錯誤 DateTime error");'.encode()
+        elif data["queryEndDate"] < "2026/12/20":
+            text = 'alert("查無資料");'.encode()
+        return type("R", (), {"content": text})
+
+    monkeypatch.setattr(m, "request", fake)
+    get = lambda a, b: m.fetch_taifex(None, "x", {}, m.parse_oi, a, b)  # noqa: E731
+    assert get(date(2026, 12, 21), date(2026, 12, 30)) == {"2026-12-28": {"oi": {"trust": 5}}}
+    assert asked == ["2026/12/30", "2026/12/29", "2026/12/28"]
+    assert get(date(2026, 12, 29), date(2026, 12, 30)) == {}
+    assert get(date(2026, 12, 12), date(2026, 12, 13)) == {}
+    with pytest.raises(m.FetchError):
+        get(date(2026, 12, 21), date(2027, 1, 20))
+
+
 def test_futures_takes_front_month_and_skips_spreads():
     head = "交易日期,契約,到期月份(週別),收盤價,漲跌價,漲跌%,交易時段\n"
     rows = [
