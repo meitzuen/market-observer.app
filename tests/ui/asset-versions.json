@@ -1,7 +1,7 @@
 {
   "assets/account.js": {
-    "v": "members2",
-    "hash": "ee7885b2e2ef4128"
+    "v": "members3",
+    "hash": "56792e2aae2162cb"
   },
   "assets/auth.js": {
     "v": "member1",
@@ -96,8 +96,8 @@
     "hash": "a3d6a994ac0adabd"
   },
   "assets/shell.js": {
-    "v": "members2",
-    "hash": "317a78adae73573b"
+    "v": "members3",
+    "hash": "eed04d89e6886776"
   },
   "assets/stock-chips.js": {
     "v": "member1",

@@ -640,7 +640,7 @@
     function loadAccount() {
       const wanted = [];
       if (!global.UIAuth) wanted.push("auth.js?v=member1");
-      if (!global.Account) wanted.push("account.js?v=members2");
+      if (!global.Account) wanted.push("account.js?v=members3");
       wanted.forEach((path) => {
         const s = document.createElement("script");
         s.src = assetUrl(path);

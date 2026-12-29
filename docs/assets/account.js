@@ -27,9 +27,16 @@
     return { title: `登入後查看${feature.name}`, desc: feature.desc, login: true };
   }
 
+  // Why the backend sent someone back without signing them in.
+  function loginErrorText(reason) {
+    if (reason === "cancelled") return "你取消了 Google 登入。";
+    if (reason === "google_failed") return "網站無法向 Google 確認你的帳號，請稍後再試。";
+    return "這個 Google 帳號目前無法登入。可能是還沒開放註冊，或帳號已停用。";
+  }
+
   const isFresh = (saved, now) => !!saved && typeof saved.at === "number" && now - saved.at >= 0 && now - saved.at < ACCESS_TTL_MS;
 
-  const api = { ACCESS_URL, gateContent, isFresh };
+  const api = { ACCESS_URL, gateContent, loginErrorText, isFresh };
 
   // ---- DOM (browser only) ---------------------------------------------------
 
@@ -165,14 +172,15 @@
     // ---- after coming back from Google ---------------------------------------
 
     function showLoginError() {
-      if (!new URLSearchParams(location.search).has("auth_error")) return;
+      const reason = new URLSearchParams(location.search).get("auth_error");
+      if (reason === null) return;
       history.replaceState(history.state, "", UIAuth.cleanUrl(location.href));
       const el = document.createElement("div");
       el.className = "banner banner-warn";
       el.setAttribute("role", "alert");
       el.setAttribute("data-login-error", "");
       el.innerHTML =
-        '<span>登入沒有完成。可能是取消了登入、目前還沒開放註冊，或這個帳號無法使用。</span><button type="button" class="banner-close" aria-label="關閉">✕</button>';
+        `<span>登入沒有完成。${loginErrorText(reason)}</span><button type="button" class="banner-close" aria-label="關閉">✕</button>`;
       el.querySelector("button").addEventListener("click", () => el.remove());
       document.getElementById("site-header").insertAdjacentElement("afterend", el);
     }
