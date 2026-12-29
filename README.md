@@ -164,7 +164,7 @@ scripts/sync-data-r2.sh push    # docs/data → bucket（不會刪除遠端檔�
 - 只支援 Google 登入。按下登入後整頁轉到後端的 `/api/mktobs/auth/google/login`，完成後由後端設定 HttpOnly 的 session cookie 並轉回原頁；網頁程式讀不到 cookie，只在 `localStorage` 記住目前是誰（`mktobs_member`），用來先畫出右上角的頭像。
 - 各頁用 `UIAuth.isAdmin()`（`GET /api/mktobs/auth/me`）決定是否顯示管理按鈕；管理請求一律經 `UIAuth.apiFetch`，它會帶上 cookie，寫入時再加 `X-Requested-With: mktobs`。沒登入過的訪客不會呼叫 `/me`。
 - 功能層級（公開、登入、付費）與是否開放註冊在 `/dashboard` 的「會員與功能層級」調整，由後端 `/api/mktobs/access` 保存並在 API 擋下。後端回 401 或 403 時，頁面用 `Account.gate()` 顯示登入或付費提示。只有由後端 API 提供的資料能這樣限制，R2 上的資料是公開的。
-- 註冊沒開放時不顯示右上角的登入按鈕，管理者從 `/dashboard` 登入。
+- 沒登入只能看 `./`、`twse`、`tpex`（`shell.js` 的 `OPEN_PAGES`），其他頁面由 `shell.js` 蓋上登入提示。這只擋畫面，R2 資料與公開 API 仍然讀得到。本機預覽不會擋。
 - 後端每次請求都驗證 session 與權限；前端的判斷只影響顯示。
 - 本機預覽無法登入：cookie 只在 `smallplum.xyz` 底下有效。
 

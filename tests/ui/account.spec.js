@@ -50,12 +50,13 @@ test("a visitor signs in from the chips prompt and returns to the stock", async 
   await expect(page.locator("#stock-chips .ck-stat")).toHaveCount(5);
 });
 
-test("no login button while signing up is closed, and the prompt says so", async ({ page }) => {
+test("the prompt says so while signing up is closed", async ({ page }) => {
   await setAccess(page, access(false));
   await page.route("**/api/mktobs/warrant/filter", (r) => r.fulfill(refuse(401, "login_required")));
   await page.goto("/warrant-filter.html", { waitUntil: "networkidle" });
   await expect(page.locator("#result-state")).toContainText("目前還沒有開放註冊");
-  await expect(page.locator("[data-google-login]")).toHaveCount(0);
+  await expect(page.locator("#result-state [data-google-login]")).toHaveCount(0);
+  await expect(page.locator(".login-btn")).toBeVisible(); // the admin can still sign in
   await expect(page.locator(".empty-state, .banner-error")).toHaveCount(0);
 });
 
@@ -166,4 +167,55 @@ test("dashboard: the admin sets levels and opens signing up", async ({ page }) =
   await expect(card.locator("#acc-status")).toContainText("已儲存");
   expect(saved).toEqual({ signup_open: true, features: { stock_chips: "login", warrant_filter: "public" } });
   await expect(card.locator("#acc-save")).toBeDisabled();
+});
+
+// Gating is off on localhost, where the session cookie does not work; turn it on.
+const gatePages = (page) =>
+  page.route("**/assets/shell.js*", async (r) => {
+    const res = await r.fetch();
+    const body = (await res.text()).replace(/const LOCAL = .*;/, "const LOCAL = false;");
+    return r.fulfill({ response: res, body });
+  });
+
+test("signed out: market pages are open, any other page asks to sign in", async ({ page }) => {
+  await gatePages(page);
+  await setAccess(page, access(true));
+  for (const open of ["/", "/twse", "/tpex.html", "/dashboard"]) {
+    await page.goto(open);
+    await expect(page.locator(".login-btn")).toBeVisible();
+    await expect(page.locator(".page-gate")).toHaveCount(0);
+    await expect(page.locator("#main")).toBeVisible();
+  }
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  for (const [path, name] of [["/heatmap", "市場熱力圖"], ["/replay.html", "K 棒回放"], ["/stock?id=2330", "個股資料"]]) {
+    await page.goto(path, { waitUntil: "networkidle" });
+    await expect(page.locator(".page-gate")).toContainText("登入後查看" + name);
+    await expect(page.locator(".page-gate").getByRole("button", { name: "使用 Google 帳戶登入" })).toBeVisible();
+    const shown = await page.evaluate(() =>
+      [...document.body.children].filter((e) => e.getClientRects().length).map((e) => e.id || e.className));
+    expect(shown.filter((x) => !/^(site-header|site-footer|page-gate container|banner.*)$/.test(x))).toEqual([]);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  }
+  await shot(page, "page-gate");
+});
+
+test("signing in from a covered page opens it with its content drawn", async ({ page }) => {
+  await gatePages(page);
+  await setAccess(page, access(true));
+  await page.route(AUTH + "/me", (r) => r.fulfill({ headers: CORS, json: MEMBER }));
+  await page.route(AUTH + "/google/login*", (r) =>
+    r.fulfill({ status: 302, headers: { location: new URL(r.request().url()).searchParams.get("next") } }));
+  await page.goto("/heatmap");
+  await page.locator(".page-gate").getByRole("button").click();
+  await expect(page.locator("[data-account-menu]")).toHaveText("M");
+  await expect(page.locator(".page-gate")).toHaveCount(0);
+  await expect(page.locator("#treemap .tile").first()).toBeVisible();
+
+  // When the session ends, the page is covered again.
+  await page.unroute(AUTH + "/me");
+  await page.route(AUTH + "/me", (r) => r.fulfill(refuse(401, "")));
+  await page.evaluate(() => UIAuth.me({ force: true }));
+  await expect(page.locator(".page-gate")).toContainText("登入後查看市場熱力圖");
+  await expect(page.locator("#treemap")).toBeHidden();
 });

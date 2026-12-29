@@ -7,8 +7,8 @@
   // button itself, so the header does not jump. Loaded as window.Account.
 
   const ACCESS_URL = "https://market.smallplum.xyz/api/mktobs/access";
-  const ACCESS_KEY = "mktobs_access"; // {signup_open, at}; also read by shell.js
-  const ACCESS_TTL_MS = 3600000;
+  const ACCESS_KEY = "mktobs_access"; // {signup_open, at}
+  const ACCESS_TTL_MS = 300000;
 
   const esc = (v) =>
     String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -55,7 +55,6 @@
       try {
         localStorage.setItem(ACCESS_KEY, JSON.stringify({ signup_open: signupOpen, at: Date.now() }));
       } catch (e) { /* storage blocked: asked again on the next page */ }
-      root.Shell.refreshAccount();
     }
 
     // true / false, or null when the API cannot be reached.
@@ -98,6 +97,13 @@
       el.innerHTML =
         `<div class="gate"><svg class="gate-art" viewBox="0 0 800 120" preserveAspectRatio="none" aria-hidden="true">${bars}</svg>` +
         `<div class="gate-body"><strong>${esc(c.title)}</strong><p>${esc(c.desc)}</p>${c.login ? googleButtonHtml() : ""}</div></div>`;
+    }
+
+    // The prompt shell.js puts over a page that needs signing in.
+    function fillPageGate() {
+      const el = document.querySelector(".page-gate");
+      if (!el) return;
+      gate(el.querySelector(".card"), 401, { name: el.dataset.name, desc: "使用 Google 帳戶免費登入，登入後會回到這一頁。" });
     }
 
     // ---- account menu -----------------------------------------------------------
@@ -171,16 +177,15 @@
       document.getElementById("site-header").insertAdjacentElement("afterend", el);
     }
 
-    Object.assign(api, { googleButtonHtml, signupOpen, saveAccess, gate });
+    Object.assign(api, { googleButtonHtml, signupOpen, saveAccess, gate, fillPageGate });
 
     UIAuth.onChange(() => {
       closeMenu(false);
       root.Shell.refreshAccount();
-      if (!UIAuth.hint()) signupOpen(); // decides whether to offer a login again
     });
     showLoginError();
     UIAuth.me().catch(() => { /* API down: keep showing the last known member */ });
-    if (!UIAuth.hint()) signupOpen();
+    fillPageGate();
   }
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;
