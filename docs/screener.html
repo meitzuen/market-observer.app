@@ -699,7 +699,7 @@
             sortable: true,
             style: "font-weight:600;",
             cell: (r) =>
-              `<a href="https://www.cnyes.com/twstock/${r.id}/analysis/performance" target="_blank" class="stock-link">${r.name}</a>`,
+              `<a href="stock?id=${r.id}" class="stock-link">${r.name}</a>`,
           },
         ];
         if (showMarket) {
