@@ -1,7 +1,8 @@
 // Run: npm test (from workers/dispatch-cron)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import worker, { buildDispatchRequest, dispatch } from "../src/index.js";
+import { readFileSync } from "node:fs";
+import worker, { CHIPS_CRONS, buildDispatchRequest, dispatch } from "../src/index.js";
 
 const env = {
   GITHUB_TOKEN: "t0ken",
@@ -22,6 +23,19 @@ test("builds the workflow_dispatch request", async () => {
   assert.deepEqual(await req.json(), { ref: "main", inputs: { skip_if_done: "true" } });
 });
 
+test("chips crons start market_chips.yml, and wrangler.jsonc has them all", async () => {
+  const config = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+  const crons = JSON.parse(config.match(/"crons":\s*(\[[^\]]*\])/)[1]);
+  assert.equal(crons.length, 4);
+  for (const cron of CHIPS_CRONS) {
+    assert.ok(crons.includes(cron), cron);
+    const req = buildDispatchRequest(env, cron);
+    assert.match(req.url, /\/market_chips\.yml\/dispatches$/);
+    assert.deepEqual(await req.json(), { ref: "main", inputs: {} });
+  }
+  assert.match(buildDispatchRequest(env, "30 7 * * 1-5").url, /\/update_data\.yml\//);
+});
+
 test("refuses to run without a token or with a bad repo", () => {
   assert.throws(() => buildDispatchRequest({ ...env, GITHUB_TOKEN: "" }), /GITHUB_TOKEN/);
   assert.throws(() => buildDispatchRequest({ ...env, GITHUB_REPO: "x/y/z" }), /GITHUB_REPO/);
@@ -29,7 +43,7 @@ test("refuses to run without a token or with a bad repo", () => {
 
 test("throws on a non-2xx answer so the cron shows as failed", async () => {
   const fake = async () => new Response('{"message":"Bad credentials"}', { status: 401 });
-  await assert.rejects(dispatch(env, fake), /401 .*Bad credentials/);
+  await assert.rejects(dispatch(env, "30 7 * * 1-5", fake), /401 .*Bad credentials/);
 });
 
 test("scheduled() dispatches once", async () => {

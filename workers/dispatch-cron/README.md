@@ -1,4 +1,4 @@
-# dispatch-cron：用 Cloudflare Worker 準時觸發 Update Stock Data
+# dispatch-cron：用 Cloudflare Worker 準時觸發每日資料 workflow
 
 GitHub Actions 的 `schedule` 常常晚 0.5 到 12 小時，偶爾整天不跑。這個 Worker 用 Cloudflare Cron Triggers 準時呼叫 GitHub 的 `workflow_dispatch` API。
 
@@ -6,8 +6,10 @@ GitHub Actions 的 `schedule` 常常晚 0.5 到 12 小時，偶爾整天不跑�
 |---|---|---|
 | 平日 15:30 | `30 7 * * 1-5` | 主要執行 |
 | 平日 17:30 | `30 9 * * 1-5` | 重試：15:30 已經拿到價格和指數的話，這次什麼都不做 |
+| 每天 22:45 | `45 14 * * *` | Market Chips and Stock Events：當天法人、期貨未平倉、融資與重大訊息 |
+| 每天 07:30 | `30 23 * * *` | Market Chips and Stock Events：夜盤與美股收盤，趕在開盤前 |
 
-Worker 送出 `skip_if_done=true`，所以 workflow 的 `check` job 會先看 R2 的 `manifest.json`：twse、tpex 的 `daily_price` 和 `daily_index` 都已經有當天日期，就跳過。GitHub 自己的 `schedule`（平日 07:30 UTC）留著當備援，也走同樣的判斷。手動在 Actions 頁面按 Run workflow 而沒有勾 `skip_if_done`，一律照跑。
+Update Stock Data 會帶 `skip_if_done=true`，所以 workflow 的 `check` job 會先看 R2 的 `manifest.json`：twse、tpex 的 `daily_price` 和 `daily_index` 都已經有當天日期，就跳過。GitHub 自己的 `schedule`（平日 07:30 UTC）留著當備援，也走同樣的判斷。手動在 Actions 頁面按 Run workflow 而沒有勾 `skip_if_done`，一律照跑。
 
 Worker 沒有公開網址（`workers_dev: false`、沒有 route），只能由 cron 觸發。
 
@@ -29,15 +31,15 @@ Worker 沒有公開網址（`workers_dev: false`、沒有 route），只能由 c
 cd workers/dispatch-cron
 npm install
 npx wrangler login              # 開瀏覽器登入 Cloudflare
-npx wrangler deploy             # 建立 Worker 和兩個 Cron Trigger
+npx wrangler deploy             # 建立 Worker 和四個 Cron Trigger
 npx wrangler secret put GITHUB_TOKEN   # 貼上步驟 1 的 token
 ```
 
-免費方案每個帳號最多 5 個 Cron Trigger，這個 Worker 用 2 個。
+免費方案每個帳號最多 5 個 Cron Trigger，這個 Worker 用 4 個。
 
 ### 3. 確認
 
-- Cloudflare dashboard → Workers & Pages → `observe-market-dispatch-cron` → Settings → Trigger Events，應該看到兩個 cron。
+- Cloudflare dashboard → Workers & Pages → `observe-market-dispatch-cron` → Settings → Trigger Events，應該看到四個 cron。
 - 想馬上試打一次（會真的觸發 workflow；當天已有資料的話 workflow 會跳過 build）：
 
   ```bash

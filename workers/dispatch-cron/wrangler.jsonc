@@ -11,8 +11,11 @@
   // Cron Triggers run in UTC. Taipei = UTC+8, market closes 13:30.
   //   07:30 UTC = 15:30 Taipei  main run
   //   09:30 UTC = 17:30 Taipei  retry; a no-op when 15:30 already got prices + index
+  //   14:45 UTC = 22:45 Taipei  market chips: institutions, open interest, margin
+  //   23:30 UTC = 07:30 Taipei  market chips: night session and US close, before the open
+  // The last two are matched by string in src/index.js (CHIPS_CRONS).
   "triggers": {
-    "crons": ["30 7 * * 1-5", "30 9 * * 1-5"]
+    "crons": ["30 7 * * 1-5", "30 9 * * 1-5", "45 14 * * *", "30 23 * * *"]
   },
 
   "vars": {
