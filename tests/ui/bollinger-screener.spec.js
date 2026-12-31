@@ -28,14 +28,14 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("all five modes, union, new signals, chart, search and date changes", async ({ page }) => {
+test("all six modes, union, new signals, chart, search and date changes", async ({ page }) => {
   const requests = [];
   page.on("request", (req) => { if (req.url().includes("daily_price")) requests.push(req.url()); });
   await page.goto(url);
   const count = page.locator("#result-count");
   const mode = (key) => page.locator(`#modes [data-mode="${key}"]`);
   await expect(count).toHaveText("4");
-  await expect(page.locator("#modes strong")).toHaveText(["4", "1", "1", "2", "1", "1"]);
+  await expect(page.locator("#modes strong")).toHaveText(["4", "1", "1", "2", "1", "1", "0"]);
   await mode("squeeze").click();
   await expect(count).toHaveText("1");
   await page.check("#new-only");
@@ -74,6 +74,35 @@ test("all five modes, union, new signals, chart, search and date changes", async
   await page.selectOption("#market", "tpex");
   await expect(page.locator("#date-picker")).toHaveValue(dates[83]);
   await expect(page.locator("#result-list")).toContainText("上櫃");
+});
+
+test("直攻上軌 lists lower-to-upper climbs with dates and adjustable limits", async ({ page }) => {
+  await page.route("**/data/*/daily_price/*.json", (r) => {
+    const i = dates.indexOf(r.request().url().split("/").pop().slice(0, 10));
+    const tails = { 1234: [96, 98, 100, 104], 5678: [96, 100, 98.6, 104.5] };
+    return r.fulfill({ json: Object.entries(tails).map(([id, tail]) => {
+      const c = i < 81 ? 100 + i % 2 : tail[i - 81];
+      return { id, name: "測試" + id, open: c, high: c, low: c, close: c, volume: 1e6 };
+    }) });
+  });
+  await page.goto(url);
+  const mode = page.locator('#modes [data-mode="direct"]');
+  await expect(mode.locator("strong")).toHaveText("1");
+  await mode.click();
+  await expect(page.locator("#result-count")).toHaveText("1");
+  await expect(page.locator("#result-list")).toContainText("直攻上軌 · 新");
+  await page.locator(".spark button").click();
+  await expect(page.locator("#detail")).toContainText(`${dates[81]} 碰到下軌，${dates[84]} 碰到上軌，歷時 3 個交易日`);
+  await page.keyboard.press("Escape");
+  await page.click("#filters-toggle");
+  await page.fill('[name="directPullback"]', "200");
+  await page.click("#btn-calc");
+  await expect(mode.locator("strong")).toHaveText("2");
+  await page.fill('[name="directDays"]', "2");
+  await page.click("#btn-calc");
+  await expect(mode.locator("strong")).toHaveText("0");
+  await page.click("#reset");
+  await expect(mode.locator("strong")).toHaveText("1");
 });
 
 test("advanced filters, exact index day, punishment period and short history", async ({ page }) => {

@@ -8,11 +8,14 @@
     ride: "沿上軌走",
     pullback: "縮量回踩",
     rebound: "下軌反彈",
+    direct: "直攻上軌",
   };
   const defaults = {
     period: 20, k: 2, widthMode: "rank", rankLimit: 20, widthLimit: 5,
     near: 2, breakoutRatio: 1.5, pullbackRatio: 0.8,
     minAmount: 5000, minVolume: 0, minPrice: 0, maxPrice: Infinity, minSlope: -Infinity,
+    // 直攻上軌：與布林回測頁同一套規則（Bollinger.directRun）；回檔單位為 % 半通道，天數含選定日
+    directDays: B.DIRECT.maxDays, directPullback: B.DIRECT.maxPullback * 100, directRecent: B.DIRECT.maxAgo + 1,
     commonOnly: true,
   };
 
@@ -42,6 +45,13 @@
       const b = bands[i];
       return b.upper > b.mid && bars[i].close >= Math.max(b.mid, b.upper * (1 - o.near / 100));
     }
+    const direct = { period: o.period, k: o.k, maxDays: o.directDays,
+      maxPullback: o.directPullback / 100, maxAgo: o.directRecent - 1 };
+    // directRun 最多往前看這麼多根；不足時無法判斷，回傳 undefined。
+    const directBars = o.period + direct.maxAgo + direct.maxDays;
+    function directAt(i) {
+      return i + 1 < directBars ? undefined : B.directRun(bars.slice(i + 1 - directBars, i + 1), direct);
+    }
     function day(i) {
       if (i < 19 || !bands[i - 1]) return null;
       const { close, low, volume } = bars[i];
@@ -59,6 +69,7 @@
       const hits = bands[i - 4] ? [0, 1, 2, 3, 4].filter((d) => nearUpper(i - d)).length : null;
       const breakout = prev <= prior.upper && close > upper && widths[i] > widths[i - 1] &&
         ratio >= o.breakoutRatio;
+      const run = directAt(i);
       const signals = {
         squeeze: tight == null ? null : tight && midSlope >= 0 && nearUpper(i) && close <= upper,
         breakout,
@@ -66,9 +77,10 @@
         pullback: prev > prior.mid && midSlope > 0 && low <= mid && close >= mid &&
           close <= upper && ratio <= o.pullbackRatio,
         rebound: prev < prior.lower && close >= lower && close > prev,
+        direct: run === undefined ? null : !!run,
       };
       return {
-        signals, eligible, close, upper, mid, lower, midSlope, ratio, amount, avgVol: avg / 1000,
+        signals, eligible, run, close, upper, mid, lower, midSlope, ratio, amount, avgVol: avg / 1000,
         bandwidth: widths[i], rank: rankAt(widths, i), hits,
         change: bars[i].change_percent ?? (close / prev - 1) * 100,
       };
@@ -105,7 +117,7 @@
           || !Number.isFinite(row.volume) || row.volume < 0) continue;
         valid.add(id);
         if (!series.has(id)) series.set(id, []);
-        series.get(id).push({ date, close: row.close, low: row.low, volume: row.volume,
+        series.get(id).push({ date, close: row.close, high: row.high, low: row.low, volume: row.volume,
           change_percent: row.change_percent, name: row.name });
       }
       for (const id of series.keys()) if (!valid.has(id)) series.delete(id);
