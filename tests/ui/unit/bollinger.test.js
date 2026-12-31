@@ -189,3 +189,52 @@ test("analyze: flat MA has zero slope", () => {
   assert.ok(Math.abs(r.midSlope) < 0.1);
   assert.equal(B.isSqueezeBreakout(r), false);
 });
+
+// 前 30 天在 100 上下整理，再接上指定收盤；high/low = close ± 0.1。
+function runBars(tail) {
+  const closes = [...Array.from({ length: 30 }, (_, i) => 100 + (i % 2 ? 1 : -1)), ...tail];
+  return mk(closes).map((b) => ({ ...b, high: b.close + 0.1, low: b.close - 0.1 }));
+}
+const near = { maxAgo: 0, maxDays: 10, maxPullback: 0.3, tolerance: 0 };
+
+test("directRun: lower band straight to upper band", () => {
+  const bars = runBars([96, 98, 100, 104]);
+  const r = B.directRun(bars, near);
+  assert.deepEqual([r.startDate, r.endDate, r.days, r.ago, r.pullback], ["d030", "d033", 3, 0, 0]);
+  assert.equal(r.gain, 8.33);
+  assert.equal(B.directRun(bars, { ...near, maxDays: 3 }).days, 3);
+  assert.equal(B.directRun(bars, { ...near, maxDays: 2 }), null);
+  assert.equal(B.directRun(bars.slice(0, 33), near), null); // 還沒到上軌
+});
+
+test("directRun: a pullback on the way is measured and limited", () => {
+  const bars = runBars([96, 100, 99, 104.5]);
+  const bb = B.bands(bars.map((b) => b.close), 20, 2);
+  const expected = 1 / (bb[32].mid - bb[32].lower);
+  const r = B.directRun(bars, { ...near, maxPullback: 1 });
+  assert.ok(Math.abs(r.pullback - expected * 100) < 0.06, `${r.pullback}`);
+  assert.equal(B.directRun(bars, { ...near, maxPullback: expected - 0.01 }), null);
+});
+
+test("directRun: touching the lower band again restarts or cancels the run", () => {
+  const again = B.directRun(runBars([96, 98, 94, 98, 102, 106]), { ...near, maxPullback: 9 });
+  assert.deepEqual([again.startDate, again.days], ["d032", 3]);
+  const failed = runBars([96, 98, 100, 104, 90]);
+  assert.equal(B.directRun(failed, { ...near, maxAgo: 2 }), null);
+});
+
+test("directRun: arrival must be recent, and later bars do not change it", () => {
+  const bars = runBars([96, 98, 100, 104, 103, 103]);
+  assert.equal(B.directRun(bars, { ...near, maxAgo: 1 }), null);
+  const r = B.directRun(bars, { ...near, maxAgo: 2 });
+  assert.equal(r.ago, 2);
+  assert.deepEqual({ ...r, ago: 0 }, B.directRun(bars.slice(0, 34), near));
+});
+
+test("directRun: touching both bands on one day is not a run; short or flat history is null", () => {
+  const bars = runBars([100]);
+  Object.assign(bars[30], { high: 120, low: 80 });
+  assert.equal(B.directRun(bars, near), null);
+  assert.equal(B.directRun(runBars([]).slice(0, 29), near), null);
+  assert.equal(B.directRun(mk(new Array(40).fill(100)), near), null);
+});

@@ -38,6 +38,12 @@
     minMidSlope: 0.4, // %
   };
 
+  const DIRECT = {
+    maxDays: 10, // 下軌走到上軌最多幾個交易日
+    maxPullback: 0.3, // 途中收盤最多拉回：半通道寬的比例
+    maxAgo: 2, // 碰上軌的那天距離選定日最多幾個交易日（0 = 當天）
+  };
+
   function pctChange(a, b) {
     return b > 0 ? (a / b - 1) * 100 : 0;
   }
@@ -211,6 +217,61 @@
     });
   }
 
+  // 直攻上軌：碰到下軌後，途中沒有再碰下軌、也沒有大幅拉回，就走到上軌。
+  // - 起點 = 碰上軌之前最後一次碰下軌的那天（最低價 ≤ 下軌 + 容許 × 半通道寬）
+  // - 終點 = 起點之後第一次碰上軌的那天（最高價 ≥ 上軌 − 容許 × 半通道寬），不能和起點同一天
+  // - 途中回檔 = 起點到終點之間，收盤從先前最高收盤拉回的幅度 ÷ 當天半通道寬，取最大值
+  // 每天都用當天的布林值，不用之後的資料。只看最近一次；碰上軌後又跌回下軌就作廢。
+  // 回傳 null 代表資料不足或沒有這種走勢；天數以交易日計，起點、終點相差幾天就是幾天。
+  function directRun(bars, opts) {
+    const o = Object.assign({}, DEFAULTS, DIRECT, opts || {});
+    const last = (bars ? bars.length : 0) - 1;
+    // 起點最早可能落在 maxAgo + maxDays 天前，那天也要有布林值
+    if (last < o.period - 1 + o.maxAgo + o.maxDays) return null;
+    const bb = bands(bars.map((b) => b.close), o.period, o.k);
+    let start = -1;
+    let peak = 0;
+    let pullback = 0;
+    let run = null;
+    for (let i = last - o.maxAgo - o.maxDays; i <= last; i++) {
+      const { upper, mid, lower } = bb[i];
+      const half = mid - lower;
+      if (!(half > 0)) {
+        start = -1; // 通道寬為 0，上下軌重疊，無法判斷方向
+        continue;
+      }
+      const { high, low, close } = bars[i];
+      if (low <= lower + o.tolerance * half) {
+        start = i;
+        peak = close;
+        pullback = 0;
+        run = null;
+        continue;
+      }
+      if (start < 0) continue;
+      peak = Math.max(peak, close);
+      pullback = Math.max(pullback, (peak - close) / half);
+      if (high >= upper - o.tolerance * half) {
+        run = { start, end: i, pullback };
+        start = -1;
+      }
+    }
+    if (!run) return null;
+    const days = run.end - run.start;
+    const ago = last - run.end;
+    if (days > o.maxDays || ago > o.maxAgo || run.pullback > o.maxPullback) return null;
+    const from = bars[run.start];
+    const to = bars[run.end];
+    return {
+      startDate: from.date,
+      endDate: to.date,
+      days,
+      ago,
+      pullback: round(run.pullback * 100, 1), // % 半通道
+      gain: round(pctChange(to.close, from.close), 2), // 起點收盤 → 終點收盤
+    };
+  }
+
   // snapshots: 依日期由舊到新 [{date, rows: daily_price 陣列}]
   // 把全市場每日快照轉成每檔股票的 K 線序列，只保留每天都有有效價格的股票。
   function seriesFromSnapshots(snapshots) {
@@ -299,6 +360,8 @@
     zoneOf,
     countEpisodes,
     analyze,
+    DIRECT,
+    directRun,
     seriesFromSnapshots,
     avgVolume,
   };
