@@ -19,7 +19,7 @@
   },
 
   "vars": {
-    "GITHUB_REPO": "meitzuen/observe.market",
+    "GITHUB_REPO": "meitzuen/market-observer.app",
     "GITHUB_WORKFLOW": "update_data.yml",
     "GITHUB_REF": "main"
   },

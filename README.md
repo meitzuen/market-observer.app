@@ -23,7 +23,7 @@
 | 市場 | `heatmap` | 產業與個股熱力圖、熱門題材（`heatmap?view=themes`）。可切換交易日、市場、當日／5 日／20 日，依估算成交額或漲跌排序，點選族群查看成分股。 |
 | 市場 | `breadth` | 市場寬度與漲跌家數 |
 | 市場 | `punish` | 最新處置股票名單 |
-| 市場 | `econ-calendar` | 經濟行事曆：FOMC、CPI、非農、PCE、央行會議、台美股休市、期貨結算、月營收截止與重要財報（台北時間）。月曆／清單、類別與重要度篩選、下載或訂閱 .ics。資料來自 webservice.market `/api/mktobs/econ_calendar`；管理者登入後可上傳 JSON／CSV、觸發規則與 BLS 自動更新。API 連不到時改用 `docs/assets/econ-calendar-seed.json` |
+| 市場 | `econ-calendar` | 經濟行事曆：FOMC、CPI、非農、PCE、央行會議、台美股休市、期貨結算、月營收截止與重要財報（台北時間）。月曆／清單、類別與重要度篩選、下載或訂閱 .ics。資料來自 market-observer.api `/api/mktobs/econ_calendar`；管理者登入後可上傳 JSON／CSV、觸發規則與 BLS 自動更新。API 連不到時改用 `docs/assets/econ-calendar-seed.json` |
 | 市場 | `us-bills` | 美國法案進度：各法案走到哪一關、十個重點、對台股的潛在風險與來源。資料由人工維護於 `docs/assets/us-bills.json`，`events` 的日期會出現在經濟行事曆的「美國法案」類別 |
 | 市場 | `stock` | 個股名片、訊號總覽（近 20 日觸發的策略與各策略歷史回測成績）、籌碼（法人、融資、借券、大戶對照股價）與分點買賣超排行、歷史走勢（從任一股票代號進入） |
 | 選股 | `screener` | 任意日期區間的漲幅／跌幅／成交量／連續上漲天數排行 |
@@ -58,7 +58,7 @@
 
 新增頁面時，請在 `<head>` 的 `assets/ui.css` 後載入 `assets/theme.js`，並在 `docs/assets/shell.js` 的 `NAV` 加入對應項目。200px 寬的選單卡片必須完整顯示標題一行、副標 `desc` 一行。額外的搜尋詞可放入 `keywords`。
 
-管理員可在 `/dashboard` 的「全站配色」預覽五套深色主題或調整六種色碼。儲存後由 webservice.market 的 `/api/mktobs/site_config/theme` 提供全站設定（公開 GET、管理員 PUT）。還原預設後按儲存可清除自訂配色。讀取失敗時沿用上次成功取得的設定或預設配色。
+管理員可在 `/dashboard` 的「全站配色」預覽五套深色主題或調整六種色碼。儲存後由 market-observer.api 的 `/api/mktobs/site_config/theme` 提供全站設定（公開 GET、管理員 PUT）。還原預設後按儲存可清除自訂配色。讀取失敗時沿用上次成功取得的設定或預設配色。
 
 另外：全站搜尋（⌘K / Ctrl+K）、「資料截至」提示、手機版版面，以及不在導覽中的元件展示頁 `ui-gallery`。
 
@@ -171,7 +171,7 @@ scripts/sync-data-r2.sh push    # docs/data → bucket（不會刪除遠端檔�
 ## 專案結構
 
 ```
-observe.market/
+market-observer.app/
 ├── src/                  # Python：抓取、策略、回測
 │   ├── config.py         # 共用設定（路徑、來源網址）
 │   ├── fetch_market_data.py, fetch_stock_info.py

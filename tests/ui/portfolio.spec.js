@@ -76,7 +76,7 @@ test("a failed save keeps the old data and says so", async ({ page }) => {
 const MEMBER = { id: "m1", email: "member@example.com", admin: false, paid: false };
 const NONE = { capital: null, discount: 10, minFee: 20 };
 
-// 假的帳號後端，規則和 webservice.market 的 /portfolio 一樣
+// 假的帳號後端，規則和 market-observer.api 的 /portfolio 一樣
 async function account(page, doc = { holdings: [], trades: [], settings: NONE, rev: 0 }) {
   const api = { doc, fail: 0, puts: 0 };
   await signIn(page, MEMBER);
