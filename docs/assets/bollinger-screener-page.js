@@ -34,6 +34,7 @@
       ride: `近 5 日至少 3 日貼近或超過上軌（容許 ${o.near}%），今日中軌和上軌都上升。`,
       pullback: `昨收高於昨中軌，今日中軌上升，最低價碰到或跌破中軌，收在中軌至上軌間且量比 ≤ ${o.pullbackRatio} 倍。`,
       rebound: "昨收跌破昨下軌，今收高於昨收並站回今日下軌或以上。",
+      direct: `最低價碰到下軌後，${o.directDays} 個交易日內最高價碰到上軌，途中沒有再碰下軌，收盤最多拉回 ${o.directPullback}% 半通道。碰上軌在最近 ${o.directRecent} 個交易日內，之後沒有跌回下軌。`,
     };
   }
 
@@ -303,6 +304,10 @@
     }
     if (r.signals.ride) def.ride = `近 5 日有 ${r.hits} 日貼近或超過上軌，今日中軌與上軌同步上升。`;
     if (r.signals.rebound) def.rebound = `昨收 ${fmtPrice(prior.close)} 跌破昨下軌 ${fmtPrice(prior.lower)}，今日上漲並收回下軌。`;
+    if (r.signals.direct) {
+      const { startDate, endDate, days, pullback, gain } = r.run;
+      def.direct = `${startDate} 碰到下軌，${endDate} 碰到上軌，歷時 ${days} 個交易日。途中收盤最多拉回 ${pullback.toFixed(1)}% 半通道，兩日收盤相比 ${fmtPct(gain)}。`;
+    }
     const items = [
       ["收盤", fmtPrice(r.close)], ["上軌", fmtPrice(r.upper)], ["中軌", fmtPrice(r.mid)], ["下軌", fmtPrice(r.lower)],
       ["量比", r.ratio.toFixed(2) + " 倍"], ["20 日均量", fmtMoney(r.avgVol) + " 張"],

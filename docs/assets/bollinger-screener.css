@@ -12,9 +12,11 @@
 [data-mode="ride"] { --color: var(--series-3); }
 [data-mode="pullback"] { --color: var(--down); }
 [data-mode="rebound"] { --color: var(--series-2); }
+[data-mode="direct"] { --color: #ff8ad0; }
+[data-palette="light"] [data-mode="direct"] { --color: #a8326f; }
 #modes {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: var(--s4);
 }
@@ -143,7 +145,7 @@ dialog .bands .close { stroke-width: 2.1; }
 #lists button { overflow-wrap: anywhere; }
 
 @media (max-width: 1050px) {
-  #modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #modes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #filters-toggle, #reset { margin-left: 0; }
 }
 @media (max-width: 760px) {

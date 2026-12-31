@@ -7,9 +7,17 @@
     "v": "member1",
     "hash": "f001ea927312146f"
   },
+  "assets/bollinger-screener-page.js": {
+    "v": "direct1",
+    "hash": "7079c4fc7775ca3a"
+  },
   "assets/bollinger-screener.css": {
-    "v": "palette2",
-    "hash": "394024de9f49024d"
+    "v": "direct1",
+    "hash": "a029ed38c1f3175c"
+  },
+  "assets/bollinger-screener.js": {
+    "v": "direct1",
+    "hash": "b5873690a7b8d9be"
   },
   "assets/bollinger.js": {
     "v": "direct1",
@@ -104,8 +112,8 @@
     "hash": "a3d6a994ac0adabd"
   },
   "assets/shell.js": {
-    "v": "members3",
-    "hash": "eed04d89e6886776"
+    "v": "direct1",
+    "hash": "c78fa52792fd397b"
   },
   "assets/stock-chips.js": {
     "v": "member1",

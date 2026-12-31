@@ -90,3 +90,31 @@ test("scan keeps one row per symbol, checks common stocks, and restarts after mi
   snaps[84].rows = [];
   assert.deepEqual(S.scan(snaps), []);
 });
+
+test("direct run lists a lower-to-upper climb, marks only the arrival day as new, and follows its limits", () => {
+  const climb = [...base, ...[96, 98, 100, 104].map((c) => bar(c))];
+  const r = S.analyze(climb);
+  assert.ok(r.modes.includes("direct") && r.added.includes("direct"));
+  assert.deepEqual([r.run.days, r.run.pullback], [3, 0]);
+  assert.ok(!S.analyze(climb, { directDays: 2 })?.signals.direct);
+  const next = S.analyze([...climb, bar(104)]);
+  assert.ok(next.previous.includes("direct") && !next.added.includes("direct"));
+  assert.ok(!S.analyze([...climb, bar(104)], { directRecent: 1 })?.signals.direct);
+  const dip = [...base, ...[96, 100, 98.6, 104.5].map((c) => bar(c))];
+  assert.ok(!S.analyze(dip)?.signals.direct);
+  assert.equal(S.analyze(dip, { directPullback: 200 }).signals.direct, true);
+});
+
+test("direct run is unknown, not false, without enough history", () => {
+  const climb = [...base, ...[96, 98, 100, 104].map((c) => bar(c))];
+  assert.equal(S.analyze(climb.slice(-31)), null);
+  const first = S.analyze(climb.slice(-32));
+  assert.equal(first.signals.direct, true);
+  assert.ok(!first.added.includes("direct"));
+});
+
+test("scan passes intraday highs to the direct run", () => {
+  const climb = [...base, ...[96, 98, 100].map((c) => bar(c)), { ...bar(101), high: 106 }];
+  const snaps = climb.map((b, date) => ({ date, rows: [{ ...b, id: "2330" }] }));
+  assert.ok(S.scan(snaps)[0].modes.includes("direct"));
+});
