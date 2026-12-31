@@ -22,6 +22,7 @@
         { href: "screener", label: "股票篩選", desc: "區間漲跌幅與成交量排行" },
         { href: "bollinger-screener", label: "布林選股", desc: "收斂、突破等六種布林訊號", keywords: "布林收斂、帶量突破、沿上軌走、縮量回踩、下軌反彈與直攻上軌" },
         { href: "watchlist", label: "精選類股", desc: "自選股清單與即時價格" },
+        { href: "journal", label: "選股日誌", desc: "記錄觀察個股、理由與回顧", keywords: "觀察 筆記 日記 紀錄 自選 理由 回顧 journal" },
         { href: "holders", label: "大戶籌碼", desc: "集保千張大戶持股比例週變化", keywords: "集保 股權分散 大戶 散戶 籌碼 股東人數" },
         { href: "wantgoo", label: "玩股基本面", desc: "玩股網基本面數據排行" },
         { href: "capital", label: "股本分類", desc: "大型、中型與小型股一覽", keywords: "股本 大型股 中型股 小型股 類股" },
@@ -213,6 +214,11 @@
 
   // Open to everyone. /dashboard has its own login; every other page needs one.
   const OPEN_PAGES = ["./", "twse", "tpex", "dashboard"];
+  // Lists where each stock gets a "＋" that adds it to the stock journal.
+  const JOURNAL_PAGES = [
+    "screener", "bollinger-screener", "watchlist", "holders", "wantgoo", "capital", "tech-signals", "head-shoulders", "vcp", "gap",
+    "volume-candle", "volatility", "bollinger", "momentum", "disposal", "surge", "xiaoge-strategy",
+  ];
   const needsLogin = (page, isMember) => !isMember && !OPEN_PAGES.includes(page);
 
   const api = { NAV, needsLogin, NAV_ORDER_URL, NAV_ORDER_KEY, applyNavOrder, visibleNav, navToOrder, currentNav: () => NAV, setNavOrder: function () { }, searchPages, searchStocks, latestDate, isStale, mount: function () { } };
@@ -587,6 +593,7 @@
         refreshNavOrder();
         loadAccount();
         loadReminders();
+        loadJournal();
       }
       mountFooter();
       loadManifestInfo();
@@ -658,6 +665,18 @@
       s.src = REMINDERS_SRC;
       s.async = true;
       s.onload = () => global.Reminders && global.Reminders.start();
+      document.head.appendChild(s);
+    }
+
+    // The "＋" beside each stock in the screening and strategy lists, for members.
+    // The stock and journal pages include journal-add.js themselves.
+    const JOURNAL_SRC = assetUrl("journal-add.js?v=journal1");
+    function loadJournal() {
+      if (!isMember() || global.JournalAdd || !JOURNAL_PAGES.includes(currentPage())) return;
+      const s = document.createElement("script");
+      s.src = JOURNAL_SRC;
+      s.async = true;
+      s.onload = () => global.JournalAdd.start();
       document.head.appendChild(s);
     }
 

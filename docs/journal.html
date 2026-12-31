@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>選股日誌 | Market Observer</title>
+    <meta name="description" content="記下每天值得觀察的股票與理由，回顧 5、20、60、120 日後的結果。" />
+    <link rel="icon" href="assets/favicon.png" type="image/png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="assets/ui.css?v=members2" />
+    <script src="assets/theme.js?v=palette2"></script>
+    <style>
+      .jl { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--s5); align-items: start; }
+      .jl > * { min-width: 0; }
+      .jl-side { display: grid; gap: var(--s4); }
+      .jl-day { display: grid; gap: 10px; margin-bottom: 22px; }
+      .jl-day > h2 { font: 600 20px var(--font-num); }
+      .jl-day > h2 span { margin-left: 10px; font: 13px var(--font); color: var(--text-muted); }
+      .jl-card { padding: 14px 18px; }
+      .jl-card.is-archived { opacity: 0.65; }
+      .jl-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+      .jl-top > b { font: 600 20px var(--font-num); white-space: nowrap; }
+      .jl-top > span { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+      .jl-name { font-size: 15px; font-weight: 600; }
+      .jl-id { margin: 0 6px; font-size: 12px; color: var(--text-muted); }
+      .jl-tag { display: inline-block; margin-right: 4px; padding: 1px 9px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 12px; }
+      .jl-why { margin: 4px 0 10px; font-size: 15px; white-space: pre-line; overflow-wrap: anywhere; }
+      .jl-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center; }
+      .jl-line { display: block; width: 100%; height: 44px; }
+      .jl-body dl { display: flex; gap: 18px; margin: 0; }
+      .jl-body dt { font-size: 12px; color: var(--text-muted); }
+      .jl-body dd { margin: 0; font-family: var(--font-num); }
+      .jl-note { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--border); font-size: 13px; white-space: pre-line; overflow-wrap: anywhere; }
+      .jl-card details { margin-top: 8px; font-size: 13px; color: var(--text-muted); }
+      .jl-card summary { cursor: pointer; }
+      .jl-card details p { margin: 4px 0; }
+      .jl-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+      .jl-acts .chip, .jl-ask .chip { min-height: 36px; }
+      .jl-muted { font-size: 12px; color: var(--text-muted); }
+      .jl-few { font-size: 12px; color: var(--warn); }
+      .jl-filters, .jl-days { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: var(--s4); }
+      .jl-filters .chip, .jl-days .chip { min-height: 40px; font-size: 13px; }
+      .jl-due { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+      .jl-due p { margin: 2px 0; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+      .jl-due > b { font: 600 18px var(--font-num); }
+      .jl-ask { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+      .jl-duegrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--s5); }
+      .jl-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      .jl-mini span { display: block; font-size: 12px; color: var(--text-muted); }
+      .jl-mini b { font: 600 22px var(--font-num); }
+      .jl-key { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 12px; color: var(--text-muted); }
+      .jl-key i { width: 14px; height: 3px; background: var(--accent); }
+      .jl-key i + i, .jl-key span + i { margin-left: 10px; background: var(--series-2); }
+      .jl-say { font-size: 20px; }
+      .jl-two { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 28px; margin-top: 12px; }
+      .jl-two h3 { margin: 18px 0 8px; font-size: 13px; font-weight: 500; color: var(--text-muted); }
+      .jl-two h3:first-child { margin-top: 0; }
+      .jl-chart svg { display: block; width: 100%; }
+      .jl-chart text { font-size: 12px; fill: var(--text-muted); }
+      .jl-chart .lb text { fill: var(--text); }
+      .jl-chart output { display: block; min-height: 20px; font-size: 13px; }
+      .jl-strip { position: relative; height: 80px; border-radius: 8px; background: var(--surface-2); }
+      .jl-strip u { position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1px solid var(--border-strong); }
+      .jl-strip i { position: absolute; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface-2); }
+      .jl-ends { display: flex; justify-content: space-between; margin: 4px 0 0; font-size: 12px; color: var(--text-muted); }
+      .jl-bar { display: grid; grid-template-columns: 84px minmax(0, 1fr) 60px; gap: 10px; align-items: center; padding: 5px 0; font-size: 13px; }
+      .jl-bar span { overflow-wrap: anywhere; }
+      .jl-bar em { display: block; font-size: 12px; font-style: normal; color: var(--text-muted); }
+      .jl-bar b { text-align: right; font-family: var(--font-num); }
+      .jl-bar > div { position: relative; height: 14px; background: linear-gradient(90deg, transparent calc(50% - 0.5px), var(--border-strong) 0 calc(50% + 0.5px), transparent 0); }
+      .jl-bar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+      .jl-foot { margin-top: var(--s4); font-size: 12px; line-height: 1.7; color: var(--text-muted); }
+      .page-header .btn-primary { min-height: 44px; }
+      #journal-review .card + .card { margin-top: var(--s4); }
+      @media (max-width: 760px) {
+        .jl, .jl-two, .jl-duegrid, .jl-body { grid-template-columns: minmax(0, 1fr); }
+        .jl-side { order: -1; }
+        .jl-side .jl-due + .jl-due { display: none; }
+        .jl-side .card + .card { display: none; } /* 回顧分頁有同樣的數字；手機先看紀錄 */
+        .jl-body dl { justify-content: space-between; }
+        .jl-acts .chip, .jl-ask .chip { min-height: 44px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header id="site-header"></header>
+
+    <main class="container" id="main">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">選股日誌</h1>
+          <p class="page-subtitle">記下今天值得觀察的股票和理由，之後回來看它有沒有往上走。</p>
+        </div>
+        <button class="btn btn-primary" type="button" data-journal-add="">＋ 記一檔</button>
+      </div>
+      <div class="tabs" role="tablist" aria-label="選股日誌">
+        <button class="tab active" type="button" role="tab" id="tab-log" aria-controls="journal-log" aria-selected="true">日誌</button>
+        <button class="tab" type="button" role="tab" id="tab-review" aria-controls="journal-review" aria-selected="false">回顧</button>
+      </div>
+      <div id="journal-state"></div>
+      <section id="journal-log" role="tabpanel" aria-labelledby="tab-log" hidden></section>
+      <section id="journal-review" role="tabpanel" aria-labelledby="tab-review" hidden></section>
+      <p class="jl-foot" id="journal-foot" hidden></p>
+    </main>
+
+    <script src="assets/data.js"></script>
+    <script src="assets/stock-signals.js?v=signals1"></script>
+    <script src="assets/shell.js?v=journal1"></script>
+    <script src="assets/auth.js?v=member1"></script>
+    <script src="assets/account.js?v=members3"></script>
+    <script src="assets/journal.js?v=journal1"></script>
+    <script src="assets/journal-add.js?v=journal1"></script>
+    <script src="assets/journal-page.js?v=journal1"></script>
+  </body>
+</html>

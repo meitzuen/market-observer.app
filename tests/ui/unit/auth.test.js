@@ -105,6 +105,6 @@ test("shell.js loads the same versions the pages do", () => {
   const record = require("../asset-versions.json");
   const shell = fs.readFileSync(path.resolve(__dirname, "../../../docs/assets/shell.js"), "utf8");
   const refs = [...shell.matchAll(/"([a-z-]+\.js)\?v=([^"]+)"/g)];
-  assert.equal(refs.length, 3);
+  assert.equal(refs.length, 4);
   for (const [, name, v] of refs) assert.equal(v, record["assets/" + name].v, name);
 });
