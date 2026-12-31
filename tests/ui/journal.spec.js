@@ -15,7 +15,7 @@ function entry(x = {}) {
   };
 }
 
-// 假的後端，規則和 webservice.market 的 /journal 一樣
+// 假的後端，規則和 market-observer.api 的 /journal 一樣
 async function setup(page, items = [], member = MEMBER) {
   const api = { items, calls: [], fail: null };
   const json = (body) => ({ contentType: "application/json", body: JSON.stringify(body) });

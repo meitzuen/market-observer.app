@@ -6,7 +6,7 @@ import worker, { CHIPS_CRONS, buildDispatchRequest, dispatch } from "../src/inde
 
 const env = {
   GITHUB_TOKEN: "t0ken",
-  GITHUB_REPO: "meitzuen/observe.market",
+  GITHUB_REPO: "meitzuen/market-observer.app",
   GITHUB_WORKFLOW: "update_data.yml",
   GITHUB_REF: "main",
 };
@@ -16,7 +16,7 @@ test("builds the workflow_dispatch request", async () => {
   assert.equal(req.method, "POST");
   assert.equal(
     req.url,
-    "https://api.github.com/repos/meitzuen/observe.market/actions/workflows/update_data.yml/dispatches",
+    "https://api.github.com/repos/meitzuen/market-observer.app/actions/workflows/update_data.yml/dispatches",
   );
   assert.equal(req.headers.get("Authorization"), "Bearer t0ken");
   assert.ok(req.headers.get("User-Agent"));

@@ -19,7 +19,7 @@ Worker 沒有公開網址（`workers_dev: false`、沒有 route），只能由 c
 
 1. 開 <https://github.com/settings/personal-access-tokens/new>
 2. Token name：`observe-market-dispatch-cron`；Expiration：選一個日期並記下來，過期後 Worker 會失敗。
-3. Repository access：**Only select repositories** → `meitzuen/observe.market`
+3. Repository access：**Only select repositories** → `meitzuen/market-observer.app`
 4. Permissions → Repository permissions → **Actions: Read and write**（Metadata: Read-only 會自動帶上）。其他不用給。
 5. Generate，複製 token（只會顯示一次）。
 

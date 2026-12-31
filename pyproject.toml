@@ -20,7 +20,7 @@ classifiers = [
 ]
 
 [project.urls]
-"Homepage" = "https://github.com/meitzuen/observe.market"
+"Homepage" = "https://github.com/meitzuen/market-observer.app"
 
 [dependency-groups]
 dev = [

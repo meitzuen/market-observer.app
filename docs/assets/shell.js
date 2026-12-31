@@ -541,7 +541,7 @@
           <div><span class="footer-title">Market Observer 市場觀測站</span></div>
           <div class="footer-asof">資料日期載入中…</div>
           <div class="footer-disclaimer">本站資訊僅供參考，不構成任何投資建議，投資一定有風險，請謹慎評估並自行承擔投資決策之風險。<br>資料來源：臺灣證券交易所（TWSE）、證券櫃買中心（TPEx）公開資訊。</div>
-          <div>© ${new Date().getFullYear()} Market Observer · <a href="feedback">功能許願</a> · <a href="https://github.com/meitzuen/observe.market">GitHub</a></div>
+          <div>© ${new Date().getFullYear()} Market Observer · <a href="feedback">功能許願</a> · <a href="https://github.com/meitzuen/market-observer.app">GitHub</a></div>
         </div>`;
     }
 
