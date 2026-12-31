@@ -193,7 +193,12 @@
     body.mode-q .custom-only,
     body.mode-q [data-backtest],
     body.mode-squeeze .pullback-only,
-    body:not(.mode-squeeze) .squeeze-only {
+    body:not(.mode-squeeze) .squeeze-only,
+    body.mode-direct .pullback-only,
+    body.mode-direct [data-backtest],
+    body:not(.mode-direct) .direct-only,
+    body.mode-q .touch-only,
+    body.mode-squeeze .touch-only {
       display: none !important;
     }
 
@@ -231,7 +236,7 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">布林通道回測</h1>
-        <p class="page-subtitle">區間回測、窄帶寬開口與首次縮量回踩月線</p>
+        <p class="page-subtitle">區間回測、直攻上軌、窄帶寬開口與首次縮量回踩月線</p>
       </div>
       <div class="page-actions">
         <select id="date-picker" class="date-select" aria-label="選擇日期"></select>
@@ -246,6 +251,7 @@
       <div class="toolbar">
         <div class="tabs strategy-tabs">
           <button class="tab strategy-tab active" data-strategy="pullback">區間回測</button>
+          <button class="tab strategy-tab" data-strategy="direct">直攻上軌</button>
           <button class="tab strategy-tab" data-strategy="squeeze">窄帶寬開口</button>
           <button class="tab strategy-tab" data-strategy="q4">Q4 一般版</button>
           <button class="tab strategy-tab" data-strategy="q5">Q5 精選版</button>
@@ -265,12 +271,45 @@
         </div>
       </div>
 
+      <div class="direct-only rule-box">
+        <div class="rule-head">篩選邏輯<span>從布林下軌一路走到上軌，中間沒有回頭</span></div>
+        <ol class="rule-grid">
+          <li class="rule"><b class="rule-name">起點</b><span class="rule-val">最低價碰到下軌</span><span class="rule-why">取碰上軌前最後一次</span></li>
+          <li class="rule"><b class="rule-name">終點</b><span class="rule-val">最高價碰到上軌</span><span class="rule-why">起點之後第一次，不能同一天</span></li>
+          <li class="rule"><b class="rule-name">歷時</b><span class="rule-val">≤ <span id="d-days"></span> 個交易日</span><span class="rule-why">拖太久就不算直達</span></li>
+          <li class="rule"><b class="rule-name">途中回檔</b><span class="rule-val">≤ <span id="d-pullback"></span>% 半通道</span><span class="rule-why">收盤從途中最高收盤拉回的幅度</span></li>
+        </ol>
+        <div class="rule-foot">
+          <p><b>半通道</b>月線到上軌（或下軌）的距離，每天用當天的數值。離軌道在觸碰容許內就算碰到。</p>
+          <p><b>作廢</b>碰到上軌後又跌回下軌的不列入。股價未還原，除權息日可能誤判。</p>
+          <p><b>回測</b>這個走勢還沒做過歷史回測，只用來找型態，不代表後續會漲。</p>
+        </div>
+      </div>
+
       <div class="q-only q-rules">
         <b>首次縮量回踩月線</b> · 當日成交量 ≤ 含當日 20 日均量的 <b id="q-limit"></b><br />
         月線日斜率 ≥ 1.2% 且 &lt; 1.5% · 近 20 日至少 12 日收在上半通道 · 普通股估計成交金額 ≥ 5,000 萬元
         <div id="q-market" role="status"></div>
       </div>
       <div class="toolbar">
+        <div class="filter-pill direct-only">
+          <span>最近</span>
+          <input type="number" id="direct-recent" class="filter-input" min="1" max="20" value="3"
+            aria-label="最近幾個交易日內碰到上軌" />
+          <span>日內碰到上軌</span>
+        </div>
+        <div class="filter-pill direct-only">
+          <span>歷時 ≤</span>
+          <input type="number" id="direct-days" class="filter-input" min="1" max="40" value="10"
+            aria-label="下軌到上軌最多幾個交易日" />
+          <span>日</span>
+        </div>
+        <div class="filter-pill direct-only">
+          <span>途中回檔 ≤</span>
+          <input type="number" id="direct-pullback" class="filter-input" min="0" step="5" value="30"
+            aria-label="途中回檔上限（半通道寬百分比）" />
+          <span>% 半通道</span>
+        </div>
         <div class="filter-pill squeeze-only">
           <span>前</span>
           <input type="number" id="squeeze-days" class="filter-input" min="1" max="20" value="5"
@@ -307,7 +346,7 @@
           <input type="number" id="lookback" class="filter-input" min="5" max="60" value="20" aria-label="觀察期間交易日" />
           <span>日</span>
         </div>
-        <div class="filter-pill pullback-only">
+        <div class="filter-pill touch-only">
           <span>觸碰容許</span>
           <input type="number" id="tolerance" class="filter-input" min="0" max="50" step="5" value="10"
             aria-label="觸碰容許（半通道寬百分比）" />
@@ -368,6 +407,11 @@
               <th class="pullback-only" onclick="setSort('resistanceTests')">壓力 <span id="sort-resistanceTests"></span>
               </th>
               <th class="pullback-only" onclick="setSort('lastTest')">最近回測 <span id="sort-lastTest"></span></th>
+              <th class="direct-only" onclick="setSort('startDate')">碰下軌日 <span id="sort-startDate"></span></th>
+              <th class="direct-only" onclick="setSort('endDate')">碰上軌日 <span id="sort-endDate"></span></th>
+              <th class="direct-only" onclick="setSort('days')" title="碰下軌日到碰上軌日的交易日數">歷時 <span id="sort-days"></span></th>
+              <th class="direct-only" onclick="setSort('pullback')" title="途中收盤最大拉回 ÷ 半通道寬">途中回檔 <span id="sort-pullback"></span></th>
+              <th class="direct-only" onclick="setSort('gain')" title="碰下軌日收盤到碰上軌日收盤">途中漲幅 <span id="sort-gain"></span></th>
               <th onclick="setSort('close')">收盤 <span id="sort-close"></span></th>
               <th onclick="setSort('mid')">月線 <span id="sort-mid"></span></th>
               <th onclick="setSort('upper')">上軌 <span id="sort-upper"></span></th>
@@ -426,19 +470,26 @@
           <li>觀察期間收盤落在同一半通道的天數比例 ≥ 設定值（預設 60%），排除剛從另一側穿越過來的股票。</li>
           <li>觀察期間平均成交量 ≥ 設定值（預設 500 張），只影響顯示，改了不用重新計算。</li>
         </ul>
-        <h3>4. Q4 一般版與 Q5 精選版</h3>
+        <h3>4. 直攻上軌</h3>
+        <p>找最近幾天剛從下軌走到上軌的股票。起點是碰上軌前最後一次碰到下軌那天，終點是之後第一次碰到上軌那天，兩者不能同一天。</p>
+        <ul>
+          <li>碰到的定義：最低價 ≤ 下軌 + 容許，或最高價 ≥ 上軌 − 容許（預設半通道寬 10%）。</li>
+          <li>途中回檔：起點到終點之間，收盤從先前最高收盤拉回的幅度除以當天半通道寬，取最大值。</li>
+          <li>選定日收盤不限位置，可能已突破上軌或稍微拉回，看「區間」欄。</li>
+        </ul>
+        <h3>5. Q4 一般版與 Q5 精選版</h3>
         <p>兩組都要求選定日加權指數收盤高於 20 日均線，上櫃也採用同一指數。個股近 20 日至少 12 日收在月線至上軌之間，且唯一一次回測月線發生在選定日，觸碰容許 10%、拉開 30%。</p>
         <p>月線較前一日上升至少 1.2%、未達 1.5%。普通股收盤價乘成交股數至少 5,000 萬元。量比為當日成交股數除以含當日的 20 日均量，Q4 上限 60%，Q5 上限 40%。以未四捨五入的數值判斷，兩組均為固定條件。</p>
         <p>選股只用當日及之前的資料。研究基準為隔日開盤進場、進場日算第 0 日，第 20 個交易日收盤出場。</p>
-        <h3>5. 權證小哥的條件</h3>
+        <h3>6. 權證小哥的條件</h3>
         <ul>
           <li><b>窄帶寬開口</b>帶寬 ≤ 5% 收窄整理後開始往上翹，斜率 ≥ 1%。</li>
           <li><b>月線斜率</b>月線斜率 ≥ 0.4%（月線日變化率），且股價在月線與上軌之間。</li>
           <li>原文沒有公開布林週期與標準差倍數，這頁一律用 20 日、2 倍。</li>
         </ul>
-        <h3>6. 資料</h3>
+        <h3>7. 資料</h3>
         <p>
-          直接在瀏覽器讀 <code>data/{market}/daily_price/{date}.json</code>（全市場每日快照），抓「20 + 觀察期間 − 1」個交易日，只計算每一天都有成交的股票。
+          直接在瀏覽器讀 <code>data/{market}/daily_price/{date}.json</code>（全市場每日快照），抓「20 + 觀察期間 − 1」個交易日（直攻上軌的觀察期間依歷時與最近天數自動決定，至少 20 日），只計算每一天都有成交的股票。
           資料從 2026-01-02 起。這頁只做資訊整理，不構成投資建議。
         </p>
       </div>
@@ -449,7 +500,7 @@
   <script src="assets/fmt.js"></script>
   <script src="assets/shell.js?v=members3"></script>
   <script src="assets/backtest-card.js"></script>
-  <script src="assets/bollinger.js"></script>
+  <script src="assets/bollinger.js?v=direct1"></script>
   <script>
     const MARKETS = ["twse", "tpex"];
     const PERIOD = 20;
@@ -512,7 +563,9 @@
       ["max-bw", "min-upper-slope", "min-mid-slope", "xg-mid"].forEach((id) =>
         document.getElementById(id).addEventListener("change", applyFilter),
       );
-      document.getElementById("squeeze-days").addEventListener("change", calculate);
+      ["squeeze-days", "direct-recent", "direct-days", "direct-pullback"].forEach((id) =>
+        document.getElementById(id).addEventListener("change", calculate),
+      );
       document.querySelectorAll(".strategy-tab").forEach((btn) =>
         btn.addEventListener("click", () => {
           document.querySelectorAll(".strategy-tab").forEach((b) => b.classList.remove("active"));
@@ -521,7 +574,8 @@
           const limit = limits[currentStrategy];
           document.body.classList.toggle("mode-q", !!limit);
           document.body.classList.toggle("mode-squeeze", currentStrategy === "squeeze");
-          sortColumn = limit ? "volumeRatio" : currentStrategy === "squeeze" ? "upperSlope" : "tests";
+          document.body.classList.toggle("mode-direct", currentStrategy === "direct");
+          sortColumn = limit ? "volumeRatio" : { squeeze: "upperSlope", direct: "endDate" }[currentStrategy] || "tests";
           sortDirection = limit ? "asc" : "desc";
           calculate();
         }),
@@ -566,12 +620,22 @@
       return rows;
     }
 
+    function directOptions() {
+      const int = (id, def, max) => Math.max(1, Math.min(max, Math.round(num(id, def))));
+      return {
+        maxAgo: int("direct-recent", 3, 20) - 1,
+        maxDays: int("direct-days", 10, 40),
+        maxPullback: Math.max(0, num("direct-pullback", 30)) / 100,
+      };
+    }
+
     async function calculate() {
       const date = document.getElementById("date-picker").value;
       if (!date) return;
       const request = ++calculation;
       const limit = limits[currentStrategy];
-      const lookback = limit ? 20 : Math.max(5, Math.min(60, Math.round(num("lookback", 20))));
+      const direct = currentStrategy === "direct" ? directOptions() : null;
+      const lookback = limit ? 20 : direct ? Math.max(20, direct.maxAgo + direct.maxDays + 1) : Math.max(5, Math.min(60, Math.round(num("lookback", 20))));
       const opts = {
         period: PERIOD,
         k: 2,
@@ -583,6 +647,11 @@
         mode: document.getElementById("mode").value,
         squeezeDays: Math.max(1, Math.min(20, Math.round(num("squeeze-days", 5)))),
       };
+      if (direct) {
+        Object.assign(direct, { period: PERIOD, k: 2, tolerance: opts.tolerance });
+        document.getElementById("d-days").textContent = direct.maxDays;
+        document.getElementById("d-pullback").textContent = +(direct.maxPullback * 100).toFixed(1);
+      }
       const need = PERIOD + lookback - 1;
       const markets = currentMarket === "all" ? MARKETS : [currentMarket];
 
@@ -657,6 +726,11 @@
           for (const s of Bollinger.seriesFromSnapshots(snaps)) {
             const r = limit ? Bollinger.firstPullback(s, trend, limit) : Bollinger.analyze(s.bars, opts);
             if (!r) continue;
+            if (direct) {
+              const run = Bollinger.directRun(s.bars, direct);
+              if (!run) continue;
+              Object.assign(r, run);
+            }
             r.avgVol = Math.round(Bollinger.avgVolume(s.bars, lookback) / 1000);
             analyzed.push(Object.assign({ market, id: s.id, name: s.name }, r));
           }
@@ -687,6 +761,11 @@
       if (limits[currentStrategy]) {
         results = analyzed;
         summary.textContent = qMessage ? "" : `${currentStrategy.toUpperCase()} · 量比 ≤ ${limits[currentStrategy]}% · ${results.length} 檔`;
+      } else if (currentStrategy === "direct") {
+        const o = directOptions();
+        results = analyzed.filter((r) => r.avgVol >= minVol);
+        const above = results.filter((r) => r.zone === "above").length;
+        summary.textContent = `最近 ${o.maxAgo + 1} 日內從下軌直達上軌：${results.length} 檔（其中收盤突破上軌 ${above} 檔）`;
       } else if (currentStrategy === "squeeze") {
         const q = {
           maxBandwidth: num("max-bw", Bollinger.XIAOGE.maxBandwidth),
@@ -721,7 +800,7 @@
       renderTable();
     }
 
-    const COLS = ["id", "name", "market", "zone", "tests", "supportTests", "resistanceTests", "lastTest", "close", "mid", "upper", "lower", "pctB", "bandwidth", "minBandwidth", "midSlope", "upperSlope", "inZone", "periodReturn", "avgVol"];
+    const COLS = ["id", "name", "market", "zone", "tests", "supportTests", "resistanceTests", "lastTest", "close", "mid", "upper", "lower", "pctB", "bandwidth", "minBandwidth", "midSlope", "upperSlope", "inZone", "periodReturn", "avgVol", "startDate", "endDate", "days", "pullback", "gain"];
 
     function renderTable() {
       const tbody = document.getElementById("result-list");
@@ -756,6 +835,7 @@
         UIData.renderState(document.getElementById("result-state"), "empty", {
           title: qMessage || "沒有符合的股票",
           hint: limits[currentStrategy] ? "可切換交易日期或市場查看其他訊號" :
+            currentStrategy === "direct" ? "可以放寬歷時、途中回檔、最近天數或均量條件，或換一個日期" :
             currentStrategy === "squeeze"
               ? "可以放寬帶寬上限、上軌斜率或均量條件，或換一個日期"
               : "可以放寬回測次數、觸碰容許或均量條件，或換一個日期",
@@ -789,6 +869,11 @@
             <td class="pullback-only" title="${tip(s.supportDates)}">${s.supportTests}</td>
             <td class="pullback-only" title="${tip(s.resistanceDates)}">${s.resistanceTests}</td>
             <td class="pullback-only">${s.lastTest || "—"}</td>
+            ${currentStrategy === "direct" ? `<td>${s.startDate}</td>
+              <td>${s.endDate}</td>
+              <td>${s.days} 日</td>
+              <td>${s.pullback.toFixed(1)}%</td>
+              <td class="${s.gain > 0 ? "price-up" : s.gain < 0 ? "price-down" : ""}">${s.gain > 0 ? "+" : ""}${s.gain.toFixed(2)}%</td>` : ""}
             <td>${s.close}</td>
             <td>${s.mid.toFixed(2)}</td>
             <td>${s.upper.toFixed(2)}</td>

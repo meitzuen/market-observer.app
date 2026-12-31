@@ -34,6 +34,45 @@ test.describe("bollinger.html", () => {
     await expect(page.locator("#lookback")).toHaveValue("5");
   });
 
+  test("直攻上軌 lists lower-to-upper runs with its own controls and columns", async ({ page }) => {
+    const days = Array.from({ length: 45 }, (_, i) => new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10));
+    await page.route("**/data/manifest.json", (route) => route.fulfill({
+      json: { twse: { daily_price: days }, tpex: { daily_price: [] } },
+    }));
+    // 1234 四天直達；5678 途中拉回；9999 沒碰下軌
+    const tails = { 1234: [96, 98, 100, 104], 5678: [96, 100, 98.6, 104.5], 9999: [100, 101, 100, 104] };
+    await page.route("**/data/twse/daily_price/*.json", (route) => {
+      const i = days.indexOf(route.request().url().split("/").pop().slice(0, 10));
+      return route.fulfill({ json: Object.entries(tails).map(([id, tail]) => {
+        const c = i < 41 ? 100 + (i % 2 ? 1 : -1) : tail[i - 41];
+        return { id, name: "測試" + id, open: c, close: c, high: c + 0.1, low: c - 0.1, volume: 2000000 };
+      }) });
+    });
+    await page.goto("/bollinger.html");
+    await page.fill("#tolerance", "0");
+    await page.click('[data-strategy="direct"]');
+    const rows = page.locator("#result-list tr");
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("1234");
+    await expect(rows).toContainText(days[41]);
+    await expect(rows).toContainText("3 日");
+    await expect(page.locator("#mode")).toBeHidden();
+    await expect(page.locator("#tolerance")).toBeVisible();
+    // 表頭與資料列的可見欄數一致
+    const visible = (sel) => page.locator(sel).evaluateAll((els) => els.filter((e) => getComputedStyle(e).display !== "none").length);
+    expect(await visible("#result-list tr:first-child td")).toBe(await visible("thead th"));
+    await page.fill("#direct-pullback", "200");
+    await page.click("#btn-calc");
+    await expect(rows).toHaveCount(2);
+    await expect(page.locator("#d-pullback")).toHaveText("200");
+    await page.fill("#direct-days", "2");
+    await page.click("#btn-calc");
+    await expect(page.locator(".empty-state")).toBeVisible();
+    await page.click('[data-strategy="squeeze"]');
+    await expect(page.locator("#direct-days")).toBeHidden();
+    await expect(page.locator("#tolerance")).toBeHidden();
+  });
+
 });
 
 test.describe("bollinger.html desktop", () => {
