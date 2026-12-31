@@ -133,6 +133,8 @@ jobs:
           python src/build_market_cap.py || echo "::warning::build_market_cap.py failed"
           # 飆股篩選頁（surge.html）；失敗不擋價格發布
           python src/build_surge.py || echo "::warning::build_surge.py failed"
+          # 選股日誌（journal.html）的全市場等權基準；失敗不擋價格發布
+          python src/build_journal_market.py || echo "::warning::build_journal_market.py failed"
 
       - name: Sanity check before publishing
         run: |

@@ -75,6 +75,18 @@
     "v": "leaders2",
     "hash": "368e8997cd68966e"
   },
+  "assets/journal-add.js": {
+    "v": "journal1",
+    "hash": "51e3b72380f20ac7"
+  },
+  "assets/journal-page.js": {
+    "v": "journal1",
+    "hash": "92beba0a45d37e76"
+  },
+  "assets/journal.js": {
+    "v": "journal1",
+    "hash": "69826d93a8a95e1c"
+  },
   "assets/leaders.js": {
     "v": "leaders2",
     "hash": "cb7134f5257c6ca2"
@@ -112,8 +124,8 @@
     "hash": "a3d6a994ac0adabd"
   },
   "assets/shell.js": {
-    "v": "direct1",
-    "hash": "c78fa52792fd397b"
+    "v": "journal1",
+    "hash": "bc84ef810f1b0c32"
   },
   "assets/stock-chips.js": {
     "v": "member1",
