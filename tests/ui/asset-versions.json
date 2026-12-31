@@ -15,6 +15,10 @@
     "v": "direct1",
     "hash": "788a8bda6917cbbd"
   },
+  "assets/broker-import.js": {
+    "v": "import1",
+    "hash": "3c78dd2271a04ad8"
+  },
   "assets/capital.js": {
     "v": "capital1",
     "hash": "4b352ba93c88019f"
@@ -80,8 +84,12 @@
     "hash": "e62d3b4a586e592c"
   },
   "assets/portfolio.js": {
-    "v": "account1",
-    "hash": "812a007781e40a17"
+    "v": "import1",
+    "hash": "1b0e02ca8665e14b"
+  },
+  "assets/quotes.js": {
+    "v": "import1",
+    "hash": "7567236dc1d55631"
   },
   "assets/reminders.js": {
     "v": "rmd2",

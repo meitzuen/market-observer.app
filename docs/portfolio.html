@@ -120,9 +120,32 @@
         padding-left: 6px;
         padding-right: 6px;
       }
+      #import-panel,
       #settings-panel,
       #sell-panel {
         margin-bottom: var(--s4);
+      }
+      .import-file + .import-file {
+        margin-top: var(--s5);
+      }
+      .import-file h3 {
+        margin: var(--s4) 0 var(--s2);
+        font-size: 16px;
+      }
+      .import-file th,
+      .import-file td {
+        padding-left: 6px;
+        padding-right: 6px;
+      }
+      .import-file th:first-child {
+        width: 36px;
+      }
+      .import-file input[type="checkbox"] {
+        width: 20px;
+        height: 20px;
+      }
+      .import-go {
+        margin-top: var(--s4);
       }
       .form-row .num {
         width: 140px;
@@ -298,8 +321,22 @@
         <button class="btn btn-primary" id="toggle-form-btn">
           ＋ 新增持股
         </button>
+        <button class="btn btn-secondary" id="import-btn" aria-expanded="false" aria-controls="import-panel">匯入券商檔案</button>
         <button class="btn btn-secondary" id="settings-btn" aria-expanded="false" aria-controls="settings-panel">總資金與手續費</button>
       </div>
+
+      <section class="card" id="import-panel" aria-labelledby="import-title" hidden>
+        <h2 class="card-title" id="import-title">匯入券商檔案</h2>
+        <p>選富邦或國泰匯出的「未實現損益」CSV，可以一次選兩家。</p>
+        <div class="form-actions">
+          <button type="button" class="btn btn-primary" id="import-pick">選擇檔案</button>
+          <button type="button" class="btn btn-secondary" id="import-close">關閉</button>
+        </div>
+        <input type="file" id="import-file" accept=".csv,text/csv" multiple hidden />
+        <div class="hint-text">檔案只在瀏覽器裡讀取，不會上傳；按「匯入」後才會存下代號、股數與均價。</div>
+        <div id="import-error" class="error-msg" role="alert" hidden></div>
+        <div id="import-preview"></div>
+      </section>
 
       <form class="card" id="settings-panel" hidden>
         <h2 class="card-title">總資金與手續費</h2>
@@ -320,7 +357,7 @@
             <button class="btn btn-primary" type="submit">儲存</button>
           </div>
         </div>
-        <div class="hint-text">6 折填 6，不打折填 10。手續費 0.1425%；證交稅：股票 0.3%、當沖 0.15%、ETF 0.1%、債券 ETF 免徵。</div>
+        <div class="hint-text">6 折填 6，不打折填 10。手續費 0.1425%；證交稅：股票 0.3%、當沖 0.15%、ETF 與權證 0.1%、債券 ETF 免徵。</div>
         <div id="settings-error" class="error-msg" role="alert" hidden></div>
       </form>
 
@@ -495,7 +532,9 @@
     <script src="assets/auth.js?v=member1"></script>
     <script src="assets/account.js?v=members3"></script>
     <script src="assets/fmt.js"></script>
-    <script src="assets/portfolio.js?v=account1"></script>
+    <script src="assets/portfolio.js?v=import1"></script>
+    <script src="assets/broker-import.js?v=import1"></script>
+    <script src="assets/quotes.js?v=import1"></script>
     <script>
       // ── Storage keys ────────────────────────────────────────────────────────
       const EVAL_DATE_KEY = "portfolio_eval_date";
@@ -673,8 +712,42 @@
           .join("");
       }
 
+      // 權證和五碼以上的 ETF 不在 stock_history，用到才讀。
+      // 權證也不在股票清單裡，讀到後放進 stockInfo，產業算標的股票的。
+      const shards = {};
+      async function loadQuotes(ids) {
+        await Promise.all(
+          [...new Set(ids)].filter((id) => Quotes.covers(id) && historyCache[id] === undefined).map(async (id) => {
+            const key = id.slice(0, 3);
+            shards[key] ||= fetch(UIData.dataUrl(`quotes/${key}.json`)).then((r) => {
+              if (!r.ok) throw new Error(`HTTP ${r.status}`);
+              return r.json();
+            });
+            let got = null;
+            try {
+              got = Quotes.read(await shards[key], id);
+            } catch (e) {
+              delete shards[key]; // 下次再試
+              console.error("權證或 ETF 價格讀不到：", e);
+              if (Quotes.isWarrant(id)) delete stockInfo[id]; // 股票清單裡同代號的是已經下市的舊權證
+              return;
+            }
+            historyCache[id] = got && got.history;
+            const w = got && got.info.warrant;
+            if (!w) {
+              if (Quotes.isWarrant(id)) delete stockInfo[id];
+              else if (got) stockInfo[id] ||= { ...got.info, industry: "ETF" };
+              return;
+            }
+            stockInfo[id] = { ...got.info, industry: stockInfo[w.uid]?.industry || "權證（指數或其他標的）" };
+          }),
+        );
+      }
+
       async function getHistory(stockId) {
+        await loadQuotes([stockId]);
         if (historyCache[stockId] !== undefined) return historyCache[stockId];
+        if (Quotes.covers(stockId)) return null;
         const info = stockInfo[stockId];
         const market = info?.type === "tpex" ? "tpex" : "twse";
         try {
@@ -700,7 +773,7 @@
             if (!best || row.date > best.date) best = row;
           }
         }
-        return best ? { date: best.date, close: best.close } : null;
+        return best ? { date: best.date, close: best.close, bid: !!best.bid } : null;
       }
 
       // ── Formatting ──────────────────────────────────────────────────────────
@@ -771,8 +844,10 @@
         document.getElementById("form-error").style.display = "none";
       }
 
-      function updateStockNameHint() {
+      async function updateStockNameHint() {
         const id = document.getElementById("h-stock-id").value.trim();
+        await loadQuotes([id]);
+        if (document.getElementById("h-stock-id").value.trim() !== id) return;
         const info = stockInfo[id];
         const hint = document.getElementById("h-stock-name");
         hint.textContent = info
@@ -785,6 +860,7 @@
         const buyDate = document.getElementById("h-buy-date").value;
         const errDiv = document.getElementById("form-error");
         errDiv.style.display = "none";
+        await loadQuotes([id]);
         if (!id || !stockInfo[id]) {
           errDiv.textContent = "請先輸入有效的股票代號";
           errDiv.style.display = "block";
@@ -830,6 +906,7 @@
         const costPrice = parseFloat(document.getElementById("h-cost").value);
 
         if (!id) return showFormError("請輸入股票代號");
+        await loadQuotes([id]);
         if (!stockInfo[id])
           return showFormError("查無此股票代號，請確認輸入是否正確");
         if (!buyDate) return showFormError("請選擇買入日期");
@@ -1043,10 +1120,13 @@
         const tableWrap = el("table-wrap");
         const evalDate = el("eval-date").value || todayStr();
         const list = holdings;
+        await loadQuotes([...list, ...trades.map((t) => t.lot)].map((h) => h.stockId));
+        if (seq !== renderSeq) return;
+        renderDone(); // 權證名稱這時才有
         const rows = await Promise.all(
           list.map(async (h) => {
             const found = findPriceOnOrBefore(await getHistory(h.stockId), evalDate);
-            return { ...PF.evaluate(h, stockInfo[h.stockId], found ? found.close : null, evalDate, settings), priceDate: found && found.date };
+            return { ...PF.evaluate(h, stockInfo[h.stockId], found ? found.close : null, evalDate, settings), priceDate: found && found.date, bid: !!(found && found.bid) };
           }),
         );
         if (seq !== renderSeq) return; // 等價格時又有新的變更，讓後來的那次畫
@@ -1069,13 +1149,13 @@
             const price =
               r.price == null
                 ? '<span class="no-data-tag">無資料</span>'
-                : `${fmtPrice(r.price)}${r.priceDate !== evalDate ? `<div class="no-data-tag">${escHtml(r.priceDate)}</div>` : ""}`;
+                : `${fmtPrice(r.price)}${r.bid ? '<div class="no-data-tag">買價（沒成交）</div>' : ""}${r.priceDate !== evalDate ? `<div class="no-data-tag">${escHtml(r.priceDate)}</div>` : ""}`;
             const stop =
               h.stop == null
                 ? '<span class="no-data-tag">未填</span>'
                 : `${fmtPrice(h.stop)}<span class="pf-sub">${r.price == null ? "" : r.state === "hit" ? "已到停損" : `距 ${share((r.price - h.stop) / r.price)}`}</span>`;
             return `<tr>
-              <td class="stock-cell"><span class="code">${escHtml(h.stockId)}</span><span class="name">${escHtml(r.info?.name || "")}</span>${h.tag ? `<span class="pf-sub">${escHtml(h.tag)}</span>` : ""}</td>
+              <td class="stock-cell"><span class="code">${escHtml(h.stockId)}</span><span class="name">${escHtml(r.info?.name || "")}</span>${String(h.id).includes("-margin-") ? '<span class="pf-sub">融資</span>' : ""}${warrantNote(r.info?.warrant, evalDate)}${h.tag ? `<span class="pf-sub">${escHtml(h.tag)}</span>` : ""}</td>
               <td>${price}</td>
               <td class="${plClass(r.pl)}">${signed(r.pl)}<span class="pf-sub">${fmtPct(r.plPct)}</span></td>
               <td>${stop}</td>
@@ -1103,6 +1183,117 @@
         const pct = sum.pl != null && sum.cost > 0 ? (sum.pl / sum.cost) * 100 : null;
         el("sum-pct").textContent = fmtPct(pct);
         el("sum-pct").className = plClass(pct);
+      }
+
+      function warrantNote(w, date) {
+        if (!w) return "";
+        const x = Quotes.expiry(w, date);
+        const left = !x ? "" : x.state === "over" ? "，已過期" : `，剩 ${x.days} 天`;
+        return (
+          `<span class="pf-sub">標的 ${escHtml([w.uid, w.uname].filter(Boolean).join(" "))}</span>` +
+          (x ? `<span class="pf-sub${x.state === "ok" ? "" : " pf-warn"}">${x.label} ${escHtml(x.date)}${left}</span>` : "")
+        );
+      }
+
+      // ── 匯入券商檔案 ────────────────────────────────────────────────────────
+      const IMPORT_STATE = { add: "新增", update: "更新", same: "沒有變動", manual: "已手動新增過" };
+      let importing = []; // [{ file, plan }]
+
+      function toggleImport(open) {
+        el("import-panel").hidden = !open;
+        el("import-btn").setAttribute("aria-expanded", String(open));
+        importing = [];
+        el("import-preview").innerHTML = "";
+        showError("import-error", "");
+        if (open) el("import-pick").focus();
+      }
+
+      async function readBrokerFiles(files) {
+        showError("import-error", "");
+        importing = [];
+        const failed = [];
+        const parsed = new Map();
+        for (const f of files) {
+          try {
+            if (f.size > 2e6) throw new Error("檔案太大，不像是未實現損益檔");
+            const file = BrokerImport.parse(BrokerImport.decode(await f.arrayBuffer()));
+            if (parsed.has(file.broker)) throw new Error(`一次只能選一份${file.brokerName}的檔案`);
+            parsed.set(file.broker, file);
+          } catch (e) {
+            failed.push(`${f.name}：${e.message}`);
+          }
+        }
+        await loadQuotes([...parsed.values()].flatMap((x) => x.rows.map((r) => r.stockId)));
+        importing = [...parsed.values()].map((file) => ({ file, plan: BrokerImport.plan(file, holdings) }));
+        renderImport();
+        showError("import-error", failed.join("；"));
+      }
+
+      function renderImport() {
+        const rowHtml = (r, i, j) => {
+          const on = r.state === "add" || r.state === "update";
+          const was = r.state === "update" ? `<span class="pf-sub">原本 ${r.prev.shares.toLocaleString("zh-TW")} 股<br>均價 ${fmtPrice(r.prev.costPrice)}</span>` : "";
+          return `<tr>
+            <td><input type="checkbox" data-row="${i}-${j}" aria-label="匯入 ${attr(r.stockId)} ${attr(r.name)}" ${on ? "checked" : ""} ${r.state === "same" ? "disabled" : ""} /></td>
+            <td class="stock-cell"><span class="code">${escHtml(r.stockId)}</span><span class="name">${escHtml(r.name)}</span>${r.kind === "margin" ? '<span class="pf-sub">融資</span>' : ""}${stockInfo[r.stockId] ? "" : '<span class="pf-sub pf-warn">網站沒有這檔的市價</span>'}</td>
+            <td>${r.shares.toLocaleString("zh-TW")} 股<span class="pf-sub">均價 ${fmtPrice(r.costPrice)}</span></td>
+            <td>${IMPORT_STATE[r.state]}${was}</td>
+          </tr>`;
+        };
+        const all = importing.flatMap((x) => x.plan.rows);
+        el("import-preview").innerHTML =
+          importing
+            .map(
+              ({ file, plan }, i) => `<div class="import-file">
+              <h3>${file.brokerName}：${plan.rows.length} 筆</h3>
+              <div class="table-container"><table>
+                <thead><tr><th><span class="visually-hidden">匯入</span></th><th>股票</th><th>股數</th><th>狀態</th></tr></thead>
+                <tbody>${plan.rows.map((r, j) => rowHtml(r, i, j)).join("")}</tbody>
+              </table></div>
+              ${file.skipped.length ? `<p class="pf-warn">沒有匯入：${file.skipped.map((s) => `${escHtml(s.name)}（${escHtml(s.why)}）`).join("、")}</p>` : ""}
+              ${plan.gone.length ? `<p class="pf-warn">上次匯入有、這次檔案沒有：${plan.gone.map((h) => escHtml(`${h.stockId} ${stockInfo[h.stockId]?.name || ""}`)).join("、")}。賣掉的話，請在下面的持股記錄賣出。</p>` : ""}
+            </div>`,
+            )
+            .join("") +
+          (all.length
+            ? `<div class="form-row import-go">
+              <div class="field"><label for="import-date">新增持股的買入日期</label><input type="date" class="num" id="import-date" value="${todayStr()}" /></div>
+              <div class="form-actions"><button type="button" class="btn btn-primary" id="import-submit"></button></div>
+            </div>
+            <div class="hint-text">檔案裡沒有買入日期，先全部填同一天，之後可以逐筆編輯。更新只改股數與均價，停損、策略和買入日期會留著。</div>
+            ${all.some((r) => r.kind === "margin") ? '<div class="hint-text">融資以整筆市值計算，融資金額和利息沒有算進來。</div>' : ""}
+            ${settings.minFee > 1 && all.some((r) => r.shares < 1000) ? `<div class="hint-text">你有零股，而最低手續費現在設 ${settings.minFee} 元，小額持股的損益會偏低。可以到「總資金與手續費」改成券商的零股最低手續費。</div>` : ""}`
+            : "");
+        countImport();
+      }
+
+      const pickedRows = () =>
+        [...el("import-preview").querySelectorAll("[data-row]:checked")].map((c) => {
+          const [i, j] = c.dataset.row.split("-");
+          return importing[i].plan.rows[j];
+        });
+
+      function countImport() {
+        const btn = el("import-submit");
+        if (!btn) return;
+        const n = pickedRows().length;
+        btn.textContent = n ? `匯入 ${n} 筆` : "沒有要匯入的持股";
+        btn.disabled = !n;
+      }
+
+      async function submitImport() {
+        const buyDate = el("import-date").value;
+        if (!buyDate || buyDate > todayStr()) return showError("import-error", "買入日期要填今天或更早");
+        const btn = el("import-submit");
+        btn.disabled = true;
+        const rows = pickedRows();
+        const failed = await commit({ holdings: BrokerImport.apply(holdings, rows, buyDate) });
+        if (failed) {
+          btn.disabled = false;
+          return showError("import-error", failed);
+        }
+        toggleImport(false);
+        status("ok", `已匯入 ${rows.length} 筆持股。`);
       }
 
       function openHoldingEditor(id) {
@@ -1146,6 +1337,18 @@
       el("sell-cancel").addEventListener("click", closeSell);
       ["x-date", "x-shares", "x-price"].forEach((id) => el(id).addEventListener("input", estimateCost));
       el("x-cost").addEventListener("input", () => (costEdited = true));
+      el("import-btn").addEventListener("click", () => toggleImport(el("import-panel").hidden));
+      el("import-close").addEventListener("click", () => toggleImport(false));
+      el("import-pick").addEventListener("click", () => el("import-file").click());
+      el("import-file").addEventListener("change", async (e) => {
+        const files = [...e.target.files];
+        e.target.value = "";
+        if (files.length) await readBrokerFiles(files);
+      });
+      el("import-preview").addEventListener("change", countImport);
+      el("import-preview").addEventListener("click", (e) => {
+        if (e.target.id === "import-submit") submitImport();
+      });
       el("settings-btn").addEventListener("click", () => toggleSettings(el("settings-panel").hidden));
       el("settings-panel").addEventListener("submit", submitSettings);
       ["h-stock-id", "h-buy-date", "h-qty", "h-cost", "h-stop", "h-init", "h-tag"].forEach((id) => {
