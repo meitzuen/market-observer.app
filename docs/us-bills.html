@@ -137,7 +137,7 @@
   <script src="assets/data.js"></script>
   <script src="assets/fmt.js"></script>
   <script src="assets/shell.js?v=members3"></script>
-  <script src="assets/us-bills.js?v=bills1"></script>
+  <script src="assets/us-bills.js?v=bills2"></script>
   <script>
     (function () {
       "use strict";
@@ -146,7 +146,7 @@
       const esc = (s) => UIFmt.escAttr(UIFmt.escHtml(s ?? ""));
       const params = new URLSearchParams(location.search);
       const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" });
-      const STATUS_CLASS = { 等待簽署: "hot", 卡關: "bad", 已立法: "law", 審議中: "" };
+      const STATUS_CLASS = { 待生效: "hot", 卡關: "bad", 已立法: "law", 審議中: "" };
       const DIR_CLASS = { 壓力: "bad", 雙向: "two", 觀望: "" };
       const state = { data: null, status: "", id: params.get("bill") || "" };
 

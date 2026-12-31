@@ -10,7 +10,7 @@
     fail: { mark: "✕", say: "未通過" },
     todo: { mark: "", say: "未到" },
   };
-  const STATUSES = ["等待簽署", "卡關", "已立法", "審議中"];
+  const STATUSES = ["待生效", "卡關", "已立法", "審議中"];
   const DIRS = ["壓力", "雙向", "觀望"];
 
   function filterBills(bills, status) {
