@@ -17,12 +17,11 @@
     return Math.max(floor(amount * FEE * (s.discount / 10)), s.minFee);
   }
 
-  // 證交稅率：股票 0.3%、當沖 0.15%、ETF／ETN／存託憑證／權證 0.1%、債券 ETF 停徵（2026-12-22 三讀再延 10 年）
+  // 證交稅率：股票 0.3%、當沖 0.15%、ETF／ETN／存託憑證 0.1%、債券 ETF 停徵（2026-12-22 三讀再延 10 年）
   function taxRate(id, info, buyDate, sellDate) {
     const kind = (info && info.industry) || "";
     if (/^00\d+B$/.test(id) || (/^00\d+D$/.test(id) && sellDate >= "2027-01-01")) return 0;
     if (/^01\d{3}T$/.test(id)) return 0; // REITs 免徵
-    if (info && info.warrant) return 0.001;
     if (/ETF|ETN|存託憑證/.test(kind) || /^00\d{2}/.test(id)) return 0.001;
     return buyDate === sellDate ? 0.0015 : 0.003;
   }

@@ -8,6 +8,8 @@
     fubon: { name: "富邦", kind: "類別", stock: "證券名稱", shares: "即時庫存(股)", cost: "成本均價" },
     cathay: { name: "國泰", kind: "類別", stock: "股票名稱", shares: "庫存股數", cost: "成交均價" },
   };
+  // 上市 03～08、上櫃 70～73 開頭的六碼是權證，不匯入
+  const WARRANT = /^(0[3-8]\d{3}|7[0-3]\d{3})[0-9A-Z]$/;
   const KINDS = { 現股: "cash", 融資: "margin" };
 
   // 台灣券商的 CSV 是 Big5；用 Excel 另存過可能變成 UTF-8
@@ -77,6 +79,8 @@
       const costPrice = number(r[col.cost]);
       if (!m) {
         skipped.push({ name: label || r.filter(Boolean).slice(0, 2).join(" "), why: "看不出股票代號" });
+      } else if (WARRANT.test(m[2])) {
+        skipped.push({ name: label, why: "權證" });
       } else if (!kind) {
         skipped.push({ name: label, why: `不支援「${r[col.kind] || "空白"}」` });
       } else if (shares === 0) {

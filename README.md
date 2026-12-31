@@ -227,7 +227,7 @@ UI 測試不需要真實資料：`tests/ui/serve.js` 會從 `tests/ui/fixtures/d
 | `delete-merged-branches.yml` | PR 合併、部署或測試跑完、手動 | PR 合併後，等 `main` 上的部署與測試都成功才刪除該 PR 的 branch；失敗、又有新 commit 或還有開著的 PR 就保留 |
 | `backtest.yml` | 每週六 10:00（台北）、手動 | 依現行規則重算所有歷史訊號，再產生 `backtest.json`（回測頁與各策略頁的回測小卡） |
 | `sbl.yml` | 平日 22:30（台北）、手動 | 借券賣出餘額（證交所、櫃買中心）寫到 `{market}/sbl/`，並補最近 10 天缺的日子；第一次手動執行填 `days=370` 回補一年 |
-| `market_chips.yml` | Cloudflare Worker cron 每天 22:45、07:30（台北）、同時間排程（備援，常延遲）、手動 | 大盤籌碼、夜盤與美股收盤寫到 `market_chips.json`；重大訊息、月營收、除權息與停券寫到 `events/`；權證與五碼以上 ETF 的每日價格寫到 `quotes/`；第一次手動執行填 `days=120` |
+| `market_chips.yml` | Cloudflare Worker cron 每天 22:45、07:30（台北）、同時間排程（備援，常延遲）、手動 | 大盤籌碼、夜盤與美股收盤寫到 `market_chips.json`；重大訊息、月營收、除權息與停券寫到 `events/`；五碼以上 ETF 的每日收盤價寫到 `etf_prices.json`；第一次手動執行填 `days=120` |
 | `backfill_indicators.yml` | 手動 | 動能策略全歷史重算：除權息因子 → 指標表 `{market}/indicators/` → 每日結果 → 訊號索引 → `momentum_backtest.json` |
 | `backfill_ohlcv.yml` | 手動 | 從證交所／櫃買中心公開網站回補歷史日 K 到 `{market}/ohlcv_archive/`（只補缺的日子、原始 K 棒不動；可續跑） |
 | `ui-tests.yml` | 被上面兩個 workflow 呼叫 | 共用的 UI 測試流程（完整測試拆 6 份同時跑，含 npm、Playwright 與中文字型快取） |

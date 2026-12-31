@@ -30,21 +30,20 @@ test("fubon: quoted thousands, margin, and what is left out", () => {
   assert.deepEqual(f.skipped.map((s) => s.why), ["不支援「融券」", "庫存是 0 股"]);
 });
 
-test("cathay: three sections with different columns, warrants included", () => {
+test("cathay: three sections with different columns, warrants left out", () => {
   const f = B.parse(CATHAY);
   assert.equal(f.brokerName, "國泰");
   assert.deepEqual(f.rows.map((r) => [r.id, r.shares, r.costPrice]), [
     ["imp-cathay-cash-2330", 5000, 71.18],
-    ["imp-cathay-cash-079999", 10000, 1.11],
     ["imp-cathay-margin-2419", 2000, 24.5],
   ]);
-  assert.deepEqual(f.skipped, []);
+  assert.deepEqual(f.skipped, [{ name: "甲元大61購05(079999)", why: "權證" }]);
 });
 
 test("other files and unreadable numbers are not guessed", () => {
   assert.throws(() => B.parse("代號,數量\n2330,1\n"), /看不出是富邦或國泰/);
   const bad = B.parse(CATHAY.replace("5000,356040,71.18", "5000,356040,--"));
-  assert.equal(bad.rows.length, 2);
+  assert.equal(bad.rows.length, 1);
   assert.equal(bad.skipped[0].why, "股數或均價讀不出來");
 });
 
@@ -60,23 +59,23 @@ test("decodes Big5 and UTF-8", () => {
 
 test("importing again updates instead of adding, and keeps stop, tag and date", () => {
   const first = B.apply([], B.plan(B.parse(CATHAY), []).rows, "2026-12-31");
-  assert.equal(first.length, 3);
+  assert.equal(first.length, 2);
   assert.deepEqual(first[0], { id: "imp-cathay-cash-2330", stockId: "2330", buyDate: "2026-12-31", unit: "lot", shares: 5000, costPrice: 71.18, stop: null, initStop: null, tag: null });
   first[0] = { ...first[0], stop: 60, tag: "VCP", buyDate: "2026-01-02" };
 
   assert.ok(B.plan(B.parse(CATHAY), first).rows.every((r) => r.state === "same"));
   const later = B.parse(CATHAY.replace("5000,356040,71.18", "5500,356040,72.00").replace(/^戊公司.*$/m, ""));
   const p = B.plan(later, first);
-  assert.deepEqual(p.rows.map((r) => r.state), ["update", "same"]);
+  assert.deepEqual(p.rows.map((r) => r.state), ["update"]);
   assert.deepEqual(p.gone.map((h) => h.stockId), ["2419"]);
   const next = B.apply(first, p.rows, "2027-01-01");
-  assert.equal(next.length, 3); // 賣掉的不自動刪
+  assert.equal(next.length, 2); // 賣掉的不自動刪
   assert.deepEqual([next[0].shares, next[0].costPrice, next[0].unit, next[0].stop, next[0].tag, next[0].buyDate], [5500, 72, "share", 60, "VCP", "2026-01-02"]);
 });
 
 test("brokers do not overwrite each other; manual holdings are flagged", () => {
   const fubon = B.apply([], B.parse(FUBON).rows, "2026-12-31");
   const p = B.plan(B.parse(CATHAY), [...fubon, { id: "h_1", stockId: "2419" }]);
-  assert.deepEqual(p.rows.map((r) => r.state), ["add", "add", "manual"]);
+  assert.deepEqual(p.rows.map((r) => r.state), ["add", "manual"]);
   assert.deepEqual(p.gone, []);
 });

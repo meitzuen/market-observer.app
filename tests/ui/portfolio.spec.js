@@ -6,7 +6,7 @@ const json = (body) => ({ status: 200, contentType: "application/json", body: JS
 const HOLD = [{ id: "h1", stockId: "2330", buyDate: "2024-01-02", unit: "lot", shares: 2000, costPrice: 500 }];
 
 test.beforeEach(async ({ page }) => {
-  await page.route("**/data/stock_info.json", (r) => r.fulfill(json({ 2330: { name: "測試股", type: "twse", industry: "半導體業" } })));
+  await page.route("**/data/stock_info.json", (r) => r.fulfill(json({ 2330: { name: "測試股", type: "twse", industry: "半導體業" }, "00663L": { name: "測試正2", type: "twse", industry: "ETF" } })));
   await page.route("**/data/twse/stock_history/2330.json", (r) => r.fulfill(json([{ date: "2024-01-02", close: 500 }, { date: "2024-01-03", close: 600 }])));
   await page.goto("/404.html").catch(() => {});
   await page.evaluate((h) => localStorage.setItem("portfolio_holdings", JSON.stringify(h)), HOLD);
@@ -158,8 +158,8 @@ const CATHAY_FILE = (rows) => {
 test("import a broker file, then import it again after a trade", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-  await page.route("**/data/quotes/079.json", (r) =>
-    r.fulfill(json({ dates: ["2024-01-03"], items: { "079999": { name: "測試元大61購01", market: "twse", kind: "購", uid: "2330", uname: "測試股", last: "2024-01-20", p: [-1.5] } } })),
+  await page.route("**/data/etf_prices.json", (r) =>
+    r.fulfill(json({ dates: ["2024-01-02", "2024-01-03"], items: { "00663L": { name: "測試正2", market: "twse", p: [null, -1.5] } } })),
   );
   await page.goto("/portfolio.html");
   await page.fill("#eval-date", "2024-01-03");
@@ -167,12 +167,13 @@ test("import a broker file, then import it again after a trade", async ({ page }
   await page.setInputFiles("#import-file", { name: "x.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2") });
   await expect(page.locator("#import-error")).toContainText("看不出是富邦或國泰");
 
-  await page.setInputFiles("#import-file", CATHAY_FILE(["測試股(2330),現股,50,1,550.00,600", "測試元大61購01(079999),現股,10000,1,1.00,1.5", "<b>壞</b>(2317),融券,1,1,1,1"]));
+  await page.setInputFiles("#import-file", CATHAY_FILE(["測試股(2330),現股,50,1,550.00,600", "測試正2(00663L),現股,10000,1,1.00,1.5", "測試元大61購01(079999),現股,10000,1,1.00,1.5", "<b>壞</b>(2317),融券,1,1,1,1"]));
   await expect(page.locator("#import-error")).toBeHidden();
   const boxes = page.locator("#import-preview [data-row]");
   await expect(boxes).toHaveCount(2);
   await expect(boxes.nth(0)).not.toBeChecked(); // 已經手動加過 2330
   await expect(page.locator("#import-preview")).toContainText("不支援「融券」");
+  await expect(page.locator("#import-preview")).toContainText("測試元大61購01(079999)（權證）");
   await expect(page.locator("#import-submit")).toHaveText("匯入 1 筆");
   await boxes.nth(0).check();
   await page.fill("#import-date", "2024-01-02");
@@ -183,19 +184,17 @@ test("import a broker file, then import it again after a trade", async ({ page }
   await expect(page.locator("#account-status")).toContainText("已匯入 2 筆");
   const rows = page.locator("#holdings-tbody tr");
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(2)).toContainText("測試元大61購01");
-  await expect(rows.nth(2)).toContainText("標的 2330 測試股");
-  await expect(rows.nth(2)).toContainText("剩 17 天");
+  await expect(rows.nth(2)).toContainText("00663L");
   await expect(rows.nth(2)).toContainText("買價（沒成交）");
 
   await page.click("#import-btn");
   await page.setInputFiles("#import-file", CATHAY_FILE(["測試股(2330),現股,70,1,560.00,600"]));
   await expect(boxes).toHaveCount(1);
   await expect(page.locator("#import-preview")).toContainText("原本 50 股");
-  await expect(page.locator("#import-preview")).toContainText("這次檔案沒有：079999 測試元大61購01");
+  await expect(page.locator("#import-preview")).toContainText("這次檔案沒有：00663L 測試正2");
   await page.click("#import-submit");
   await expect(rows).toHaveCount(3);
   const saved = await page.evaluate(() => JSON.parse(localStorage.portfolio_holdings).map((h) => [h.id, h.shares, h.costPrice]));
-  expect(saved).toEqual([["h1", 2000, 500], ["imp-cathay-cash-2330", 70, 560], ["imp-cathay-cash-079999", 10000, 1]]);
+  expect(saved).toEqual([["h1", 2000, 500], ["imp-cathay-cash-2330", 70, 560], ["imp-cathay-cash-00663L", 10000, 1]]);
   expect(errors).toEqual([]);
 });

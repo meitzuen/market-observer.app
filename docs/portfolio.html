@@ -327,7 +327,7 @@
 
       <section class="card" id="import-panel" aria-labelledby="import-title" hidden>
         <h2 class="card-title" id="import-title">匯入券商檔案</h2>
-        <p>選富邦或國泰匯出的「未實現損益」CSV，可以一次選兩家。</p>
+        <p>選富邦或國泰匯出的「未實現損益」CSV，可以一次選兩家。權證不會匯入。</p>
         <div class="form-actions">
           <button type="button" class="btn btn-primary" id="import-pick">選擇檔案</button>
           <button type="button" class="btn btn-secondary" id="import-close">關閉</button>
@@ -357,7 +357,7 @@
             <button class="btn btn-primary" type="submit">儲存</button>
           </div>
         </div>
-        <div class="hint-text">6 折填 6，不打折填 10。手續費 0.1425%；證交稅：股票 0.3%、當沖 0.15%、ETF 與權證 0.1%、債券 ETF 免徵。</div>
+        <div class="hint-text">6 折填 6，不打折填 10。手續費 0.1425%；證交稅：股票 0.3%、當沖 0.15%、ETF 0.1%、債券 ETF 免徵。</div>
         <div id="settings-error" class="error-msg" role="alert" hidden></div>
       </form>
 
@@ -534,7 +534,6 @@
     <script src="assets/fmt.js"></script>
     <script src="assets/portfolio.js?v=import1"></script>
     <script src="assets/broker-import.js?v=import1"></script>
-    <script src="assets/quotes.js?v=import1"></script>
     <script>
       // ── Storage keys ────────────────────────────────────────────────────────
       const EVAL_DATE_KEY = "portfolio_eval_date";
@@ -712,42 +711,28 @@
           .join("");
       }
 
-      // 權證和五碼以上的 ETF 不在 stock_history，用到才讀。
-      // 權證也不在股票清單裡，讀到後放進 stockInfo，產業算標的股票的。
-      const shards = {};
-      async function loadQuotes(ids) {
-        await Promise.all(
-          [...new Set(ids)].filter((id) => Quotes.covers(id) && historyCache[id] === undefined).map(async (id) => {
-            const key = id.slice(0, 3);
-            shards[key] ||= fetch(UIData.dataUrl(`quotes/${key}.json`)).then((r) => {
-              if (!r.ok) throw new Error(`HTTP ${r.status}`);
-              return r.json();
-            });
-            let got = null;
-            try {
-              got = Quotes.read(await shards[key], id);
-            } catch (e) {
-              delete shards[key]; // 下次再試
-              console.error("權證或 ETF 價格讀不到：", e);
-              if (Quotes.isWarrant(id)) delete stockInfo[id]; // 股票清單裡同代號的是已經下市的舊權證
-              return;
-            }
-            historyCache[id] = got && got.history;
-            const w = got && got.info.warrant;
-            if (!w) {
-              if (Quotes.isWarrant(id)) delete stockInfo[id];
-              else if (got) stockInfo[id] ||= { ...got.info, industry: "ETF" };
-              return;
-            }
-            stockInfo[id] = { ...got.info, industry: stockInfo[w.uid]?.industry || "權證（指數或其他標的）" };
-          }),
-        );
+      // 五碼以上的 ETF 沒有 stock_history，收盤價在 etf_prices.json。負數代表沒成交，用的是最後買價。
+      const isLongEtf = (id) => /^00\d{3}[A-Z]?$/.test(id);
+      let etfPrices = null;
+      async function etfHistory(id) {
+        etfPrices ||= fetch(UIData.dataUrl("etf_prices.json")).then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json();
+        });
+        try {
+          const { dates, items } = await etfPrices;
+          if (!items[id]) return null;
+          return items[id].p.map((p, i) => ({ date: dates[i], close: Math.abs(p), bid: p < 0 })).filter((x) => x.close > 0);
+        } catch (e) {
+          etfPrices = null; // 下次再試
+          console.error("ETF 價格讀不到：", e);
+          return null;
+        }
       }
 
       async function getHistory(stockId) {
-        await loadQuotes([stockId]);
         if (historyCache[stockId] !== undefined) return historyCache[stockId];
-        if (Quotes.covers(stockId)) return null;
+        if (isLongEtf(stockId)) return etfHistory(stockId);
         const info = stockInfo[stockId];
         const market = info?.type === "tpex" ? "tpex" : "twse";
         try {
@@ -844,10 +829,8 @@
         document.getElementById("form-error").style.display = "none";
       }
 
-      async function updateStockNameHint() {
+      function updateStockNameHint() {
         const id = document.getElementById("h-stock-id").value.trim();
-        await loadQuotes([id]);
-        if (document.getElementById("h-stock-id").value.trim() !== id) return;
         const info = stockInfo[id];
         const hint = document.getElementById("h-stock-name");
         hint.textContent = info
@@ -860,7 +843,6 @@
         const buyDate = document.getElementById("h-buy-date").value;
         const errDiv = document.getElementById("form-error");
         errDiv.style.display = "none";
-        await loadQuotes([id]);
         if (!id || !stockInfo[id]) {
           errDiv.textContent = "請先輸入有效的股票代號";
           errDiv.style.display = "block";
@@ -906,7 +888,6 @@
         const costPrice = parseFloat(document.getElementById("h-cost").value);
 
         if (!id) return showFormError("請輸入股票代號");
-        await loadQuotes([id]);
         if (!stockInfo[id])
           return showFormError("查無此股票代號，請確認輸入是否正確");
         if (!buyDate) return showFormError("請選擇買入日期");
@@ -1120,9 +1101,6 @@
         const tableWrap = el("table-wrap");
         const evalDate = el("eval-date").value || todayStr();
         const list = holdings;
-        await loadQuotes([...list, ...trades.map((t) => t.lot)].map((h) => h.stockId));
-        if (seq !== renderSeq) return;
-        renderDone(); // 權證名稱這時才有
         const rows = await Promise.all(
           list.map(async (h) => {
             const found = findPriceOnOrBefore(await getHistory(h.stockId), evalDate);
@@ -1155,7 +1133,7 @@
                 ? '<span class="no-data-tag">未填</span>'
                 : `${fmtPrice(h.stop)}<span class="pf-sub">${r.price == null ? "" : r.state === "hit" ? "已到停損" : `距 ${share((r.price - h.stop) / r.price)}`}</span>`;
             return `<tr>
-              <td class="stock-cell"><span class="code">${escHtml(h.stockId)}</span><span class="name">${escHtml(r.info?.name || "")}</span>${String(h.id).includes("-margin-") ? '<span class="pf-sub">融資</span>' : ""}${warrantNote(r.info?.warrant, evalDate)}${h.tag ? `<span class="pf-sub">${escHtml(h.tag)}</span>` : ""}</td>
+              <td class="stock-cell"><span class="code">${escHtml(h.stockId)}</span><span class="name">${escHtml(r.info?.name || "")}</span>${String(h.id).includes("-margin-") ? '<span class="pf-sub">融資</span>' : ""}${h.tag ? `<span class="pf-sub">${escHtml(h.tag)}</span>` : ""}</td>
               <td>${price}</td>
               <td class="${plClass(r.pl)}">${signed(r.pl)}<span class="pf-sub">${fmtPct(r.plPct)}</span></td>
               <td>${stop}</td>
@@ -1183,16 +1161,6 @@
         const pct = sum.pl != null && sum.cost > 0 ? (sum.pl / sum.cost) * 100 : null;
         el("sum-pct").textContent = fmtPct(pct);
         el("sum-pct").className = plClass(pct);
-      }
-
-      function warrantNote(w, date) {
-        if (!w) return "";
-        const x = Quotes.expiry(w, date);
-        const left = !x ? "" : x.state === "over" ? "，已過期" : `，剩 ${x.days} 天`;
-        return (
-          `<span class="pf-sub">標的 ${escHtml([w.uid, w.uname].filter(Boolean).join(" "))}</span>` +
-          (x ? `<span class="pf-sub${x.state === "ok" ? "" : " pf-warn"}">${x.label} ${escHtml(x.date)}${left}</span>` : "")
-        );
       }
 
       // ── 匯入券商檔案 ────────────────────────────────────────────────────────
@@ -1223,7 +1191,6 @@
             failed.push(`${f.name}：${e.message}`);
           }
         }
-        await loadQuotes([...parsed.values()].flatMap((x) => x.rows.map((r) => r.stockId)));
         importing = [...parsed.values()].map((file) => ({ file, plan: BrokerImport.plan(file, holdings) }));
         renderImport();
         showError("import-error", failed.join("；"));

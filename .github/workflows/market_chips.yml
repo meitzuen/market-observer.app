@@ -1,6 +1,6 @@
 name: Market Chips and Stock Events
 
-# 大盤籌碼、夜盤、美股收盤（market_chips.json）、個股事件（events/）與權證、ETF 價格（quotes/）。
+# 大盤籌碼、夜盤、美股收盤（market_chips.json）、個股事件（events/）與ETF 收盤價（etf_prices.json）。
 # - 晚上 22:45：當天的法人、期貨未平倉與融資餘額都公布了
 # - 早上 07:30：夜盤（05:00 收盤）與美股收盤，趕在台股開盤前
 # 重大訊息的 OpenAPI 只給最新一天，所以週末也要跑，漏掉就補不回來。
@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Pull existing data from R2
-        run: scripts/sync-data-r2.sh pull --exclude "*" --include "market_chips.json" --include "events/*" --include "quotes/*"
+        run: scripts/sync-data-r2.sh pull --exclude "*" --include "market_chips.json" --include "events/*" --include "etf_prices.json"
 
       - uses: actions/setup-python@v7
         with:
@@ -66,15 +66,15 @@ jobs:
           fi
           python src/fetch_market_chips.py --days "$DAYS" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Fetch warrant and ETF prices
+      - name: Fetch ETF prices
         if: always()
         run: |
           set -o pipefail
-          python src/fetch_quotes.py | tee -a "$GITHUB_STEP_SUMMARY"
+          python src/fetch_etf_prices.py | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Push data to R2
         if: always()
         run: |
           if [ -d docs/data ]; then
-            scripts/sync-data-r2.sh push --exclude "*" --include "market_chips.json" --include "events/*" --include "quotes/*"
+            scripts/sync-data-r2.sh push --exclude "*" --include "market_chips.json" --include "events/*" --include "etf_prices.json"
           fi
