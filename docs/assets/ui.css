@@ -659,6 +659,11 @@ tbody tr:hover td {
   font-weight: 500;
   cursor: pointer;
 }
+@media (max-width: 899px) {
+  .nav-group-btn {
+    padding: 8px;
+  }
+}
 .nav-group-btn:hover {
   background: var(--hover);
   color: var(--text);
@@ -743,9 +748,37 @@ tbody tr:hover td {
   font-size: 14px;
   line-height: 1;
 }
-@media (max-width: 899px) {
+@media (max-width: 1099px) {
   .search-btn .search-text,
   .search-btn kbd {
+    display: none;
+  }
+}
+.feedback-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  color: var(--accent);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.feedback-btn:hover,
+.feedback-btn.active {
+  background: var(--accent-soft);
+  text-decoration: none;
+}
+@media (max-width: 1099px) {
+  .feedback-btn {
+    width: 40px;
+    padding: 0;
+  }
+  .feedback-btn span {
     display: none;
   }
 }
@@ -832,6 +865,20 @@ tbody tr:hover td {
 @media (max-width: 767px) {
   .site-header-inner {
     gap: var(--s2);
+    padding: 0 var(--s3);
+  }
+  .brand {
+    font-size: 14px;
+  }
+  .search-btn,
+  .nav-toggle {
+    padding-left: var(--s2);
+    padding-right: var(--s2);
+  }
+}
+@media (max-width: 374px) {
+  .site-header-inner {
+    gap: 4px;
   }
 }
 @media (max-width: 359px) {
