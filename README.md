@@ -46,7 +46,7 @@
 | 策略 | `research` | 各策略的回測研究報告 |
 | 權證 | `warrant-filter`、`premium-warrant` | 權證篩選器、精選權證 |
 | 當沖 | `day-trade-calculator`、`xiaoge-strategy` | 當沖損益與成本試算、小哥策略當沖選股（多方／空方） |
-| 工具 | `bookmark`、`portfolio` | 常用連結、持股試算（停損風險、產業集中度、已實現損益與各策略成績，可匯入富邦、國泰的未實現損益 CSV，存在瀏覽器） |
+| 工具 | `bookmark`、`portfolio` | 網頁書籤（需登入，每位使用者各自一份）、持股試算（停損風險、產業集中度、已實現損益與各策略成績，可匯入富邦、國泰的未實現損益 CSV，存在瀏覽器） |
 | 工具 | `margin-calculator` | 融資融券維持率與追繳價試算 |
 | 工具 | `gain-calculator` | 連續漲跌後的股價試算 |
 | 工具 | `replay` | K 棒回放：台股歷史日 K 逐根播放，練習進出場、停損與部位管理，含隨機盲測與績效報告 |
@@ -158,9 +158,10 @@ scripts/sync-data-r2.sh push    # docs/data → bucket（不會刪除遠端檔�
 
 ## 管理功能與登入
 
-新增／編輯／刪除（`bookmark`、`watchlist`、`surge`、個股頁的加入自選股）只有登入的管理員能用，不再依賴網址的 `?admin=True`。
+新增／編輯／刪除（`watchlist`、`surge`、個股頁的加入自選股）只有登入的管理員能用，不再依賴網址的 `?admin=True`。
 
 - 只支援 Google 登入。按下登入後整頁轉到後端的 `/api/mktobs/auth/google/login`，完成後由後端設定 HttpOnly 的 session cookie 並轉回原頁；網頁程式讀不到 cookie，只在 `localStorage` 記住目前是誰（`mktobs_member`），用來先畫出右上角的頭像。
+- `bookmark` 的書籤屬於登入的使用者，任何會員都能管理自己的，請求走 `UIAuth.sessionFetch`。
 - 各頁用 `UIAuth.isAdmin()`（`GET /api/mktobs/auth/me`）決定是否顯示管理按鈕；管理請求一律經 `UIAuth.apiFetch`，它會帶上 cookie，寫入時再加 `X-Requested-With: mktobs`。沒登入過的訪客不會呼叫 `/me`。
 - 功能層級（公開、登入、付費）與是否開放註冊在 `/dashboard` 的「會員與功能層級」調整，由後端 `/api/mktobs/access` 保存並在 API 擋下。後端回 401 或 403 時，頁面用 `Account.gate()` 顯示登入或付費提示。只有由後端 API 提供的資料能這樣限制，R2 上的資料是公開的。
 - 沒登入只能看 `./`、`twse`、`tpex`（`shell.js` 的 `OPEN_PAGES`），其他頁面由 `shell.js` 蓋上登入提示。這只擋畫面，R2 資料與公開 API 仍然讀得到。本機預覽不會擋。
