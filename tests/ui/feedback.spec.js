@@ -46,9 +46,29 @@ test.describe("feedback", () => {
     await expect(page.getByRole("button", { name: "送出許願" })).toBeEnabled();
   });
 
-  test("the footer and the menu link to the wish page", async ({ page }) => {
+  test("the header button and the footer link to the wish page", async ({ page }) => {
     await page.goto("/fire.html");
+    const button = page.locator("#site-header .feedback-btn");
+    await expect(button).toBeVisible();
+    await expect(button).toHaveAccessibleName("功能許願");
+    await expect(button).toHaveAttribute("href", "feedback");
     await expect(page.locator('#site-footer a[href="feedback"]')).toHaveText("功能許願");
+  });
+
+  test("the header stays on one line with the wish button", async ({ page }, testInfo) => {
+    const widths = testInfo.project.name === "mobile" ? [320, 360, 390, 414] : [768, 900, 1000, 1100, 1280];
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/fire.html");
+      await expect(page.locator(".feedback-btn")).toBeVisible();
+      const m = await page.evaluate(() => {
+        const bar = document.querySelector(".site-header-inner");
+        const nav = [...document.querySelectorAll(".nav-group-btn")].map((b) => b.offsetHeight);
+        return { overflow: bar.scrollWidth - bar.clientWidth, tallest: Math.max(...nav) };
+      });
+      expect(m.overflow, `overflow at ${width}`).toBe(0);
+      expect(m.tallest, `menu wraps at ${width}`).toBeLessThan(45);
+    }
   });
 
   test("admin filters, updates and deletes wishes on the dashboard", async ({ page }, testInfo) => {

@@ -21,7 +21,7 @@
       items: [
         { href: "screener", label: "股票篩選", desc: "區間漲跌幅與成交量排行" },
         { href: "bollinger-screener", label: "布林選股", desc: "收斂、突破等六種布林訊號", keywords: "布林收斂、帶量突破、沿上軌走、縮量回踩、下軌反彈與直攻上軌" },
-        { href: "watchlist", label: "精選類股", desc: "自選股清單與即時價格" },
+        { href: "watchlist", label: "自選股", desc: "自選股清單與即時價格" },
         { href: "journal", label: "選股日誌", desc: "記錄觀察個股、理由與回顧", keywords: "觀察 筆記 日記 紀錄 自選 理由 回顧 journal" },
         { href: "holders", label: "大戶籌碼", desc: "集保千張大戶持股比例週變化", keywords: "集保 股權分散 大戶 散戶 籌碼 股東人數" },
         { href: "wantgoo", label: "玩股基本面", desc: "玩股網基本面數據排行" },
@@ -77,11 +77,15 @@
         { href: "fire", label: "FIRE 退休試算", desc: "財富自由退休數字" },
         { href: "screenshot-ocr", label: "辨識工具", desc: "從截圖辨識台股代號與名稱" },
         { href: "watchlist-sync", label: "自選股工具", desc: "國泰自選股轉成富邦匯入檔" },
-        { href: "feedback", label: "功能許願", desc: "告訴我們你想要的新功能", keywords: "意見回饋、建議、許願、feedback" },
         { href: "dashboard", label: "管理後台", desc: "Google 登入後使用管理功能" },
       ],
     },
   ];
+
+  // Has its own button in the header instead of a place in the menus.
+  const FEEDBACK = { href: "feedback", label: "功能許願", desc: "告訴我們你想要的新功能", keywords: "意見回饋、建議、許願、feedback" };
+  // `nav` plus the pages that sit outside the menus, for search and page names.
+  const withExtras = (nav) => nav.concat({ label: "網站", items: [FEEDBACK] });
 
   // ---- pure helpers (unit tested) -----------------------------------------
 
@@ -221,7 +225,7 @@
   ];
   const needsLogin = (page, isMember) => !isMember && !OPEN_PAGES.includes(page);
 
-  const api = { NAV, needsLogin, NAV_ORDER_URL, NAV_ORDER_KEY, applyNavOrder, visibleNav, navToOrder, currentNav: () => NAV, setNavOrder: function () { }, searchPages, searchStocks, latestDate, isStale, mount: function () { } };
+  const api = { NAV, withExtras, needsLogin, NAV_ORDER_URL, NAV_ORDER_KEY, applyNavOrder, visibleNav, navToOrder, currentNav: () => NAV, setNavOrder: function () { }, searchPages, searchStocks, latestDate, isStale, mount: function () { } };
 
   // ---- DOM (browser only) ---------------------------------------------------
 
@@ -298,7 +302,7 @@
     function gatePage() {
       const page = currentPage();
       if (LOCAL || !needsLogin(page, isMember()) || document.querySelector(".page-gate")) return;
-      const item = NAV.flatMap((g) => g.items).find((it) => it.href === page);
+      const item = withExtras(NAV).flatMap((g) => g.items).find((it) => it.href === page);
       const el = document.createElement("main");
       el.className = "page-gate container";
       el.dataset.name = item ? item.label : page === "stock" ? "個股資料" : "這個頁面";
@@ -337,6 +341,7 @@
           <a class="brand" href="./"><img src="assets/logo.png" alt="" onerror="this.remove()"><span>Market Observer</span></a>
           <nav class="site-nav" aria-label="主選單">${groups}</nav>
           <button class="search-btn" type="button" aria-label="搜尋" data-open-search><span class="search-icon" aria-hidden="true">🔍</span><span class="search-text">搜尋代號或頁面</span><kbd>⌘K</kbd></button>
+          <a class="feedback-btn${current === FEEDBACK.href ? " active" : ""}" href="${FEEDBACK.href}" aria-label="${FEEDBACK.label}" title="${FEEDBACK.label}"${current === FEEDBACK.href ? ' aria-current="page"' : ""}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.6.5-1 1.2-1 2v.5h-5v-.5c0-.8-.4-1.5-1-2z"/></svg><span>許願</span></a>
           <span class="account" data-account>${accountHtml()}</span>
           <button class="nav-toggle" type="button" aria-label="選單" aria-expanded="false" aria-controls="site-drawer">☰</button>
         </div>
@@ -431,7 +436,7 @@
       }
       let html = "";
       const stocks = searchStocks(q, stockCache, 8);
-      const pages = searchPages(q, visibleNav(navAll), 5);
+      const pages = searchPages(q, withExtras(visibleNav(navAll)), 5);
       if (stocks.length) {
         html += '<div class="search-group">個股</div>';
         stocks.forEach((s) => {

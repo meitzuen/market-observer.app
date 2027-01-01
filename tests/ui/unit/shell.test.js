@@ -9,9 +9,9 @@ const stocks = {
   "6488": { name: "環球晶", type: "tpex" },
 };
 
-test("NAV has 43 distinct pages grouped by purpose", () => {
+test("NAV has 42 distinct pages grouped by purpose", () => {
   const hrefs = Shell.NAV.flatMap((g) => g.items.map((it) => it.href));
-  assert.equal(hrefs.length, 43);
+  assert.equal(hrefs.length, 42);
   assert.equal(new Set(hrefs).size, hrefs.length);
   assert.deepEqual(Shell.NAV.map((g) => g.label), ["市場", "選股", "技術", "策略", "權證", "當沖", "工具"]);
   assert.equal(Shell.searchPages("熱門題材", Shell.NAV)[0].href, "heatmap");
@@ -21,6 +21,12 @@ test("NAV has 43 distinct pages grouped by purpose", () => {
   })) {
     assert.equal(Shell.searchPages(label, Shell.NAV)[0].group, group, label);
   }
+});
+
+test("the wish page is outside the menus but still searchable", () => {
+  assert.ok(!Shell.NAV.some((g) => g.items.some((it) => it.href === "feedback")));
+  assert.equal(Shell.searchPages("許願", Shell.withExtras(Shell.NAV))[0].href, "feedback");
+  assert.equal(Shell.searchPages("自選股", Shell.NAV)[0].href, "watchlist");
 });
 
 test("searchStocks: exact code ranks first", () => {
@@ -101,7 +107,7 @@ test("applyNavOrder: reorders groups and items, ignores unknowns, keeps the rest
   assert.deepEqual(hrefs.slice(0, 3), ["vcp", "gap", "tech-signals"]);
   assert.equal(hrefs.length, 6);
   // Pages never move between groups and nothing is lost.
-  assert.equal(nav.reduce((n, g) => n + g.items.length, 0), 43);
+  assert.equal(nav.reduce((n, g) => n + g.items.length, 0), 42);
   // The default NAV is untouched.
   assert.equal(Shell.NAV[0].label, "市場");
   assert.equal(Shell.NAV[2].items[0].href, "tech-signals");
@@ -114,7 +120,7 @@ test("old default order adopts the new groups and retains saved ranks and hidden
   assert.deepEqual(nav.map((g) => g.label), Shell.NAV.map((g) => g.label));
   assert.deepEqual(nav.find((g) => g.label === "策略").items.slice(0, 2).map((it) => it.href), ["bollinger", "disposal"]);
   assert.deepEqual(Shell.navToOrder(nav).hidden, ["vcp", "dashboard"]);
-  assert.deepEqual(Shell.navToOrder(Shell.visibleNav(nav)).groups.flatMap((g) => g.items).length, 41);
+  assert.deepEqual(Shell.navToOrder(Shell.visibleNav(nav)).groups.flatMap((g) => g.items).length, 40);
 });
 
 test("applyNavOrder: empty, missing or malformed order returns the default", () => {
