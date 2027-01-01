@@ -20,12 +20,12 @@ test.describe("desktop shell", () => {
   test("renders the new groups and opens/closes a mega-menu", async ({ page }) => {
     await page.goto("/ui-gallery.html", { waitUntil: "networkidle" });
     const buttons = page.locator("#site-header .nav-group-btn");
-    await expect(buttons).toHaveText(["市場", "選股", "技術", "策略", "權證", "當沖", "工具"]);
+    await expect(buttons).toHaveText(["市場", "產業", "選股", "策略", "權證", "回測", "我的", "工具"]);
     const strategy = buttons.nth(3);
     await strategy.click();
     await expect(strategy).toHaveAttribute("aria-expanded", "true");
     await expect(page.locator("#mega-3 .mega-item b")).toHaveText([
-      "策略回測", "布林回測", "動能策略", "處置策略", "飆股", "研究文章",
+      "爆量紅黑K", "跳空缺口", "動能策略", "處置策略", "飆股", "頭肩型態", "技術訊號", "當沖策略", "VCP型態", "區間波動率",
     ]);
     await page.keyboard.press("Escape");
     await expect(strategy).toHaveAttribute("aria-expanded", "false");
@@ -72,10 +72,10 @@ test.describe("desktop shell", () => {
     await page.goto("/ui-gallery.html", { waitUntil: "networkidle" });
     await page.locator("[data-open-search]").click();
     await page.locator("#search-input").fill("跳空");
-    await expect(page.locator(".search-item .si-tag").first()).toHaveText("技術");
+    await expect(page.locator(".search-item .si-tag").first()).toHaveText("策略");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/gap$/);
-    await expect(page.locator(".nav-group-btn.active")).toHaveText("技術");
+    await expect(page.locator(".nav-group-btn.active")).toHaveText("策略");
   });
 
   test("lowercase letter-suffixed code is found", async ({ page }) => {
@@ -205,7 +205,7 @@ test.describe("desktop shell", () => {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route("**/data/manifest.json", (r) => r.fulfill({ status: 404, body: "no" }));
     await page.goto("/ui-gallery.html", { waitUntil: "networkidle" });
-    await expect(page.locator("#site-header .nav-group-btn")).toHaveCount(7);
+    await expect(page.locator("#site-header .nav-group-btn")).toHaveCount(8);
     await expect(page.locator(".footer-asof")).toHaveText("資料日期暫時無法取得");
     expect(errors).toEqual([]);
   });
@@ -259,10 +259,10 @@ test.describe("mobile shell", () => {
     await page.locator(".nav-toggle").click();
     await expect(page.locator("#site-drawer")).toBeVisible();
     await expect(page.locator("#site-drawer a").first()).toBeVisible();
-    await page.locator("#site-drawer summary", { hasText: "技術" }).click();
+    await page.locator("#site-drawer summary", { hasText: "策略" }).click();
     await page.locator('#site-drawer a[href="gap"]').click();
     await page.locator(".nav-toggle").click();
-    await expect(page.locator("#site-drawer details[open] summary")).toHaveText("技術");
+    await expect(page.locator("#site-drawer details[open] summary")).toHaveText("策略");
     await expect(page.locator("#site-drawer a.active")).toHaveText("跳空缺口");
   });
 

@@ -15,7 +15,7 @@ const json = (body, status = 200) => ({
 
 const ORDER = {
   groups: [
-    { label: "策略", items: ["vcp", "disposal", "bollinger"] },
+    { label: "回測", items: ["vcp", "bollinger"] },
     { label: "市場", items: [] },
   ],
   updated_at: "2026-12-15T08:00:00+00:00",
@@ -30,21 +30,20 @@ test.describe("nav order", () => {
     await page.route(NAV_URL, (r) => r.fulfill(json(ORDER)));
     await page.goto("/ui-gallery.html", { waitUntil: "networkidle" });
     const buttons = page.locator("#site-header .nav-group-btn");
-    await expect(buttons.first()).toHaveText("策略");
+    await expect(buttons.first()).toHaveText("回測");
     await expect(buttons.nth(1)).toHaveText("市場");
     await buttons.first().click();
     const items = page.locator("#mega-0 .mega-item b");
-    await expect(items).toHaveCount(6);
-    await expect(items.nth(0)).toHaveText("處置策略");
-    await expect(items.nth(1)).toHaveText("布林回測");
-    await expect(items.nth(2)).toHaveText("策略回測");
+    await expect(items).toHaveCount(2);
+    await expect(items.nth(0)).toHaveText("布林回測");
+    await expect(items.nth(1)).toHaveText("策略回測");
   });
 
   test("cached order renders before the API answers; API failure keeps it", async ({ page }) => {
     await page.addInitScript((o) => localStorage.setItem("mktobs_nav_order", JSON.stringify(o)), ORDER);
     await page.route(NAV_URL, (r) => r.abort());
     await page.goto("/ui-gallery.html");
-    await expect(page.locator("#site-header .nav-group-btn").first()).toHaveText("策略");
+    await expect(page.locator("#site-header .nav-group-btn").first()).toHaveText("回測");
   });
 
   test("admin reorders and saves on the dashboard", async ({ page }) => {
@@ -65,6 +64,7 @@ test.describe("nav order", () => {
     await expect(page.locator("#no-save")).toBeDisabled();
 
     await card.getByRole("button", { name: "選股 上移", exact: true }).click();
+    await card.getByRole("button", { name: "選股 上移", exact: true }).click();
     await card.getByRole("button", { name: "布林選股 上移", exact: true }).click();
     await expect(page.locator("#no-save")).toBeEnabled();
     await page.locator("#no-save").click();
@@ -80,12 +80,12 @@ test.describe("nav order", () => {
   });
 
   test("hidden pages leave the menu and search; an all-hidden group disappears", async ({ page }) => {
-    const order = { groups: [], hidden: ["vcp", "day-trade-calculator", "xiaoge-strategy"] };
+    const order = { groups: [], hidden: ["vcp", "warrant-filter", "premium-warrant"] };
     await page.route(NAV_URL, (r) => r.fulfill(json(order)));
     await page.goto("/ui-gallery.html", { waitUntil: "networkidle" });
     const buttons = page.locator("#site-header .nav-group-btn");
-    await expect(buttons).toHaveCount(6);
-    await expect(buttons.filter({ hasText: "當沖" })).toHaveCount(0);
+    await expect(buttons).toHaveCount(7);
+    await expect(buttons.filter({ hasText: "權證" })).toHaveCount(0);
     await page.locator("[data-open-search]").click();
     await page.locator("#search-input").fill("型態");
     await expect(page.locator(".search-item").first()).toContainText("頭肩型態");
