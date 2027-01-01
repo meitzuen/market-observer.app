@@ -69,7 +69,7 @@
     {
       label: "工具",
       items: [
-        { href: "bookmark", label: "常用連結", desc: "常用外部連結" },
+        { href: "bookmark", label: "網頁書籤", desc: "存放你自己的常用網頁", keywords: "常用連結 bookmark" },
         { href: "portfolio", label: "持股試算", desc: "持股損益試算" },
         { href: "margin-calculator", label: "融資計算機", desc: "融資融券維持率與追繳價試算" },
         { href: "gain-calculator", label: "漲跌幅計算機", desc: "連續n天漲跌後股價試算" },
