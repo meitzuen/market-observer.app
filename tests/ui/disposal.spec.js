@@ -1,7 +1,7 @@
 const { test, expect } = require("@playwright/test");
 
-// disposal.html: watch list with trigger prices, active disposals, stats on
-// demand. API responses come from fixtures (the production API sends no CORS
+// disposal.html: watch list with trigger prices, active disposals, record
+// query (merged from the old punish page), stats on demand. API responses come from fixtures (the production API sends no CORS
 // headers for localhost).
 const WATCH = {
   twse: {
@@ -102,6 +102,78 @@ test.describe("disposal page", () => {
     await expect(page.locator("#watch-list tr", { hasText: "大東電" })).toContainText("12-02 公告處置");
     await expect(page.locator("#watch-list tr", { hasText: "嘉晶" })).toContainText("未處置");
     expect(liveCalls).toBe(before);
+  });
+
+  const day = (n) => {
+    const d = new Date();
+    d.setDate(d.getDate() - n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const row = (o) => ({ measure: "第一次處置", accumulated: 1, condition: "連續三次", from: day(1), to: FAR, ...o });
+
+  test("record query: defaults to 7 days, reuses loaded rows, sorts and re-queries", async ({ page }) => {
+    const calls = [];
+    await page.route("**/daily/punishment**", (route) => {
+      const u = new URL(route.request().url());
+      calls.push(u.pathname + u.search);
+      if (u.searchParams.get("start_date") < "2010") return route.fulfill({ json: [] });
+      route.fulfill({ json: u.pathname.includes("/twse/")
+        ? [
+            row({ id: "2313", name: "華通", publish_date: day(2), accumulated: 2 }),
+            row({ id: "1101", name: "<b>台泥</b>", publish_date: day(16), from: day(15), to: day(10) }),
+            row({ id: "3016", name: "嘉晶", publish_date: day(9), from: day(8), to: day(5), accumulated: 10, condition: "連續三次(./attention.html)" }),
+          ]
+        : [row({ id: "6690", name: "安碁資訊", publish_date: day(1) })] });
+    });
+    await page.goto("/disposal.html", { waitUntil: "networkidle" });
+    const rows = page.locator("#query-list tr");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.first()).toContainText("安碁資訊");
+    await expect(page.locator("#query-count")).toHaveText("共 3 筆");
+    await expect(page.locator("#query-list")).not.toContainText("attention");
+    expect(calls).toHaveLength(2); // shared with 處置中
+
+    // 次數 sorts as a number
+    await page.click('#query-head th[data-key="accumulated"] button');
+    await expect(rows.first()).toContainText("嘉晶"); // published earlier, period overlaps
+    await expect(page.locator('#query-head th[data-key="accumulated"]')).toHaveAttribute("aria-sort", "descending");
+
+    // a wider range inside 21 days needs no new request; markup in names stays text
+    await page.selectOption("#query-market", "twse");
+    await page.fill("#query-start", day(20));
+    await page.click("#query-btn");
+    await expect(rows).toHaveCount(3);
+    await expect(page.locator("#query-list")).toContainText("<b>台泥</b>");
+    expect(calls).toHaveLength(2);
+
+    await page.fill("#query-start", "2000-01-01");
+    await page.fill("#query-end", "2000-01-02");
+    await page.click("#query-btn");
+    await expect(page.locator("#query-state .empty-state")).toBeVisible();
+    await expect(rows).toHaveCount(0);
+    expect(calls).toHaveLength(3);
+
+    await page.fill("#query-start", "2000-01-03");
+    await page.click("#query-btn");
+    await expect(page.locator("#query-state")).toContainText("日期範圍不正確");
+    expect(calls).toHaveLength(3);
+  });
+
+  test("record query failure shows retry and recovers", async ({ page }) => {
+    await page.route("**/daily/punishment**", (route) => route.abort());
+    await page.goto("/disposal.html", { waitUntil: "networkidle" });
+    await expect(page.locator("#query-state .banner-error")).toContainText("資料載入失敗");
+    await page.route("**/daily/punishment**", (route) =>
+      route.fulfill({ json: [row({ id: "2313", name: "華通", publish_date: day(0) })] }));
+    await page.click("#query-state [data-action=retry]");
+    await expect(page.locator("#query-list tr")).toHaveCount(2);
+    await expect(page.locator("#query-state .banner-error")).toHaveCount(0);
+  });
+
+  test("old punish address redirects here", async ({ page }) => {
+    await page.goto("/punish.html");
+    await expect(page).toHaveURL(/\/disposal(\.html)?#records$/);
+    await expect(page.locator("#records")).toBeVisible();
   });
 
   test("watch API failure shows retry", async ({ page }) => {

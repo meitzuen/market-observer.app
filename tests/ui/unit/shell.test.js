@@ -9,14 +9,14 @@ const stocks = {
   "6488": { name: "環球晶", type: "tpex" },
 };
 
-test("NAV has 42 distinct pages grouped by purpose", () => {
+test("NAV has 41 distinct pages grouped by purpose", () => {
   const hrefs = Shell.NAV.flatMap((g) => g.items.map((it) => it.href));
-  assert.equal(hrefs.length, 42);
+  assert.equal(hrefs.length, 41);
   assert.equal(new Set(hrefs).size, hrefs.length);
   assert.deepEqual(Shell.NAV.map((g) => g.label), ["市場", "選股", "技術", "策略", "權證", "當沖", "工具"]);
   assert.equal(Shell.searchPages("熱門題材", Shell.NAV)[0].href, "heatmap");
   for (const [label, group] of Object.entries({
-    處置股: "市場", 處置策略: "策略", 布林選股: "選股", 布林回測: "策略",
+    處置股: "策略", 處置策略: "策略", 布林選股: "選股", 布林回測: "策略",
     玩股基本面: "選股", VCP型態: "技術", 區間波動率: "技術",
   })) {
     assert.equal(Shell.searchPages(label, Shell.NAV)[0].group, group, label);
@@ -107,7 +107,7 @@ test("applyNavOrder: reorders groups and items, ignores unknowns, keeps the rest
   assert.deepEqual(hrefs.slice(0, 3), ["vcp", "gap", "tech-signals"]);
   assert.equal(hrefs.length, 6);
   // Pages never move between groups and nothing is lost.
-  assert.equal(nav.reduce((n, g) => n + g.items.length, 0), 42);
+  assert.equal(nav.reduce((n, g) => n + g.items.length, 0), 41);
   // The default NAV is untouched.
   assert.equal(Shell.NAV[0].label, "市場");
   assert.equal(Shell.NAV[2].items[0].href, "tech-signals");
@@ -120,7 +120,7 @@ test("old default order adopts the new groups and retains saved ranks and hidden
   assert.deepEqual(nav.map((g) => g.label), Shell.NAV.map((g) => g.label));
   assert.deepEqual(nav.find((g) => g.label === "策略").items.slice(0, 2).map((it) => it.href), ["bollinger", "disposal"]);
   assert.deepEqual(Shell.navToOrder(nav).hidden, ["vcp", "dashboard"]);
-  assert.deepEqual(Shell.navToOrder(Shell.visibleNav(nav)).groups.flatMap((g) => g.items).length, 40);
+  assert.deepEqual(Shell.navToOrder(Shell.visibleNav(nav)).groups.flatMap((g) => g.items).length, 39);
 });
 
 test("applyNavOrder: empty, missing or malformed order returns the default", () => {
