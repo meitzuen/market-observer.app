@@ -48,7 +48,7 @@
         { href: "momentum", label: "動能策略", desc: "趨勢、突破、量能與均值回歸" },
         { href: "disposal", label: "處置策略", desc: "處置預警、名單與歷史表現", keywords: "處置股 處置股票 紀錄查詢 出關 觸發價 punish" },
         { href: "surge", label: "飆股", desc: "連板、月漲 50%、爆量創高" },
-        { href: "research", label: "策略研究", desc: "追漲停等策略的回測研究報告" },
+        { href: "research", label: "研究文章", desc: "追漲停等策略的回測研究報告", keywords: "策略研究" },
       ],
     },
     {
@@ -62,7 +62,7 @@
       label: "當沖",
       items: [
         { href: "day-trade-calculator", label: "當沖計算機", desc: "當沖損益與成本試算" },
-        { href: "xiaoge-strategy", label: "小哥策略", desc: "小哥當沖策略選股" },
+        { href: "xiaoge-strategy", label: "當沖策略", desc: "當沖多方與空方候選股", keywords: "小哥策略 爆量長紅" },
       ],
     },
     {

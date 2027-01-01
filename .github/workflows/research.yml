@@ -1,6 +1,6 @@
 name: Strategy Research
 
-# 重算「策略研究」頁的題目（src/research_*.py → docs/research/{slug}.json），
+# 重算「研究文章」頁的題目（src/research_*.py → docs/research/{slug}.json），
 # 結果直接 commit 回觸發的分支。研究腳本只讀 R2 的日 K；
 # 唯一會寫回 R2 的是 leverage/（0050、正二、台指期與大盤的原始資料）。
 on:
@@ -100,7 +100,7 @@ jobs:
             echo "No changes."
             exit 0
           fi
-          git commit -m "更新策略研究結果"
+          git commit -m "更新研究文章結果"
           git push origin "HEAD:${GITHUB_REF_NAME}"
           echo "changed=1" >> "$GITHUB_OUTPUT"
 
