@@ -58,12 +58,12 @@ test.describe("collection pages behaviour", () => {
     return state;
   }
 
-  test("bookmark: fixture items render as cards linking out", async ({ page }) => {
+  test("bookmark: fixture items render as tiles linking out", async ({ page }) => {
     const errors = collectErrors(page);
     const api = await mockBookmarks(page);
     await signIn(page, MEMBER);
     await page.goto("/bookmark.html");
-    const cards = page.locator("#bookmark-grid .bookmark-card");
+    const cards = page.locator("#bookmark-grid .bookmark-tile");
     await expect(cards).toHaveCount(api.items.length);
     const links = page.locator("#bookmark-grid a.bookmark-name");
     for (let i = 0; i < api.items.length; i++) {
@@ -104,7 +104,7 @@ test.describe("collection pages behaviour", () => {
     await expect(page.locator("#form-error")).toContainText("書籤數量已達上限");
     api.refuse = null;
     await page.locator("#form-submit-btn").click();
-    await expect(page.locator("#bookmark-grid .bookmark-card")).toHaveCount(3);
+    await expect(page.locator("#bookmark-grid .bookmark-tile")).toHaveCount(3);
     expect(api.calls.at(-1).body.url).toBe("https://www.twse.com.tw");
   });
 
@@ -113,7 +113,7 @@ test.describe("collection pages behaviour", () => {
     const api = await mockBookmarks(page);
     await signIn(page, MEMBER);
     await page.goto("/bookmark.html");
-    const cards = page.locator("#bookmark-grid .bookmark-card");
+    const cards = page.locator("#bookmark-grid .bookmark-tile");
     await expect(cards).toHaveCount(2);
 
     // add
@@ -121,32 +121,39 @@ test.describe("collection pages behaviour", () => {
     await page.locator("#bm-name").fill("Gamma");
     await page.locator("#bm-url").fill("https://gamma.example.net/z");
     await page.locator("#bm-note").fill("g note");
+    await page.locator("#bm-group").fill("新聞");
     await page.locator("#form-submit-btn").click();
     await expect(cards).toHaveCount(3);
     const post = api.calls.find((c) => c.method === "POST");
-    expect(post.body).toEqual({ name: "Gamma", url: "https://gamma.example.net/z", note: "g note" });
-    await expect(cards.nth(2).locator("a.bookmark-name")).toHaveText("Gamma");
+    expect(post.body).toEqual({ name: "Gamma", url: "https://gamma.example.net/z", note: "g note", group: "新聞" });
+    // groups come before ungrouped bookmarks
+    await expect(page.locator(".group-title")).toHaveText(["新聞1", "未分組2"]);
+    await expect(cards.nth(0).locator("a.bookmark-name")).toHaveText("Gamma");
+
+    // edit and delete are out of the way until asked for
+    await expect(page.locator("#bookmark-grid .btn-icon")).toHaveCount(0);
+    await page.locator("#arrange-btn").click();
 
     // the new one can be edited right away
-    await cards.nth(2).locator('.btn-icon[title="編輯"]').click();
+    await cards.nth(0).locator('.btn-icon[title="編輯"]').click();
     await page.locator("#bm-note").fill("g2");
     await page.locator("#form-submit-btn").click();
-    await expect(cards.nth(2).locator(".bookmark-note")).toHaveText("g2");
+    await expect(cards.nth(0).locator(".bookmark-note")).toHaveText("g2");
     expect(api.calls.at(-1).url).toContain("/bookmark/c3");
 
-    // edit the first card
-    await cards.nth(0).locator('.btn-icon[title="編輯"]').click();
+    // edit another
+    await cards.nth(1).locator('.btn-icon[title="編輯"]').click();
     await expect(page.locator("#bm-name")).toHaveValue("Alpha Site");
     await page.locator("#bm-name").fill("Alpha Renamed");
     await page.locator("#form-submit-btn").click();
-    await expect(cards.nth(0).locator("a.bookmark-name")).toHaveText("Alpha Renamed");
+    await expect(cards.nth(1).locator("a.bookmark-name")).toHaveText("Alpha Renamed");
     const put = api.calls.findLast((c) => c.method === "PUT");
     expect(put.url).toContain("/bookmark/a1");
     expect(put.body.name).toBe("Alpha Renamed");
 
-    // delete the second card
+    // delete the last
     page.once("dialog", (d) => d.accept());
-    await cards.nth(1).locator('.btn-icon[title="刪除"]').click();
+    await cards.nth(2).locator('.btn-icon[title="刪除"]').click();
     await expect(cards).toHaveCount(2);
     const del = api.calls.find((c) => c.method === "DELETE");
     expect(del.url).toContain("/bookmark/b2");
@@ -172,13 +179,154 @@ test.describe("collection pages behaviour", () => {
     await expect(banner).toBeVisible();
     // an error is not also reported as an empty collection
     await expect(page.locator("#empty-state")).toBeHidden();
-    await expect(page.locator("#bookmark-grid .bookmark-card")).toHaveCount(0);
+    await expect(page.locator("#bookmark-grid .bookmark-tile")).toHaveCount(0);
 
     api.fail = false;
     await banner.locator('[data-action="retry"]').click();
-    await expect(page.locator("#bookmark-grid .bookmark-card")).toHaveCount(2);
+    await expect(page.locator("#bookmark-grid .bookmark-tile")).toHaveCount(2);
     await expect(page.locator(".banner-error")).toHaveCount(0);
     expect(errors).toEqual([]);
+  });
+
+  const item = (id, group) => ({ _id: { $oid: id }, name: id, url: `https://${id}.example.com/`, note: `${id} note`, group });
+  const GROUPED = () => [item("a", "官方"), item("b", "官方"), item("c", "新聞"), item("d", "")];
+  const layout = (page) =>
+    page.locator(".bookmark-group").evaluateAll((els) =>
+      els.map((el) => [el.dataset.group, ...[...el.querySelectorAll(".bookmark-tile")].map((t) => t.dataset.id)].join(" ")),
+    );
+  const lastOrder = (api) => api.calls.filter((c) => c.url.endsWith("/bookmark/order")).at(-1)?.body.items;
+  const handle = (page, id) => page.locator(`.bookmark-tile[data-id="${id}"] .drag-handle`);
+
+  async function openArranging(page, opts) {
+    const api = await mockBookmarks(page, { items: GROUPED(), ...opts });
+    await signIn(page, MEMBER);
+    await page.goto("/bookmark.html");
+    await page.locator("#arrange-btn").click();
+    return api;
+  }
+
+  async function dragTo(page, from, to) {
+    const a = await from.boundingBox();
+    const b = await to.boundingBox();
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 });
+    await page.mouse.up();
+  }
+
+  test("bookmark: dragging moves within and across groups and saves once per drop", async ({ page }) => {
+    const errors = collectErrors(page);
+    const api = await openArranging(page);
+    expect(await layout(page)).toEqual(["官方 a b", "新聞 c", " d"]);
+
+    await dragTo(page, handle(page, "a"), page.locator('.bookmark-tile[data-id="b"]'));
+    expect(await layout(page)).toEqual(["官方 b a", "新聞 c", " d"]);
+    await expect.poll(() => lastOrder(api)?.map((i) => i.id).join("")).toBe("bacd");
+
+    await dragTo(page, handle(page, "d"), page.locator('.bookmark-tile[data-id="c"]'));
+    expect(await layout(page)).toEqual(["官方 b a", "新聞 d c"]);
+    await expect.poll(() => lastOrder(api)).toEqual([
+      { id: "b", group: "官方" },
+      { id: "a", group: "官方" },
+      { id: "d", group: "新聞" },
+      { id: "c", group: "新聞" },
+    ]);
+    expect(api.calls.filter((c) => c.method === "PUT")).toHaveLength(2);
+
+    // a click on the handle is not a move
+    await handle(page, "a").click();
+    expect(api.calls.filter((c) => c.method === "PUT")).toHaveLength(2);
+    expect(errors).toEqual([]);
+  });
+
+  test("bookmark: arrow keys move a bookmark, groups can be reordered and renamed", async ({ page }) => {
+    const api = await openArranging(page);
+    await handle(page, "b").focus();
+    await page.keyboard.press("ArrowRight");
+    expect(await layout(page)).toEqual(["官方 a", "新聞 b c", " d"]);
+    await expect(handle(page, "b")).toBeFocused();
+
+    const group = (name) => page.locator(`.bookmark-group[data-group="${name}"]`);
+    await expect(group("官方").locator('[data-action="group-up"]')).toBeDisabled();
+    await expect(group("新聞").locator('[data-action="group-down"]')).toBeDisabled();
+    await expect(group("").locator("[data-action^=group]")).toHaveCount(0);
+    await group("新聞").locator('[data-action="group-up"]').click();
+    expect(await layout(page)).toEqual(["新聞 b c", "官方 a", " d"]);
+
+    await group("").locator(".group-name").fill("其他");
+    await page.keyboard.press("Enter");
+    expect(await layout(page)).toEqual(["新聞 b c", "官方 a", "其他 d"]);
+    await expect.poll(() => lastOrder(api)?.at(-1)).toEqual({ id: "d", group: "其他" });
+
+    await page.locator("#arrange-btn").click();
+    await expect(page.locator(".group-title")).toHaveText(["新聞2", "官方1", "其他1"]);
+    await expect(page.locator("#bookmark-grid .btn-icon")).toHaveCount(0);
+  });
+
+  test("bookmark: an arrangement that was not saved is undone and reported", async ({ page }) => {
+    const api = await openArranging(page);
+    api.items = GROUPED();
+    api.refuse = { status: 500, detail: "存不了" };
+    await handle(page, "b").focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.locator("#bookmark-state .banner-error")).toContainText("排列沒有存到：存不了");
+    expect(await layout(page)).toEqual(["官方 a b", "新聞 c", " d"]);
+  });
+
+  test("bookmark: site icon replaces the letter only when it loads; names are escaped", async ({ page }) => {
+    const evil = { ...item("a", '"><img src=x onerror=window.pwned=1>'), name: '<img src=x onerror="window.pwned=1">' };
+    await mockBookmarks(page, { items: [evil, item("b", "x")] });
+    // Playwright cannot route favicon.ico, so b's icon is swapped as it is rendered.
+    await page.addInitScript(() => {
+      const { get, set } = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+      const icon = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+      Object.defineProperty(Element.prototype, "innerHTML", {
+        get,
+        set(html) {
+          set.call(this, String(html).replace("https://b.example.com/favicon.ico", icon));
+        },
+      });
+    });
+    await signIn(page, MEMBER);
+    await page.goto("/bookmark.html");
+    await expect(page.locator('[data-id="b"] .bookmark-icon img.ok')).toHaveCount(1);
+    await expect(page.locator('[data-id="a"] .bookmark-icon img')).toHaveCount(0);
+    await page.locator("#arrange-btn").click();
+    await expect(page.locator('[data-id="a"] .bookmark-name')).toHaveText(evil.name);
+    expect(await page.evaluate(() => window.pwned)).toBeUndefined();
+  });
+
+  test("bookmark: on a phone, notes show on a long press and dragging works by touch", async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    const api = await mockBookmarks(page, { items: GROUPED() });
+    await signIn(page, MEMBER);
+    await page.goto("http://127.0.0.1:4173/bookmark.html");
+    const cdp = await context.newCDPSession(page);
+    const touch = (type, p) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: p ? [p] : [] });
+    const center = async (l) => {
+      const b = await l.boundingBox();
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    };
+
+    const note = page.locator('[data-id="a"] .bookmark-note');
+    await expect(note).toBeHidden();
+    await touch("touchStart", await center(page.locator('[data-id="a"]')));
+    await expect(note).toBeVisible();
+    await touch("touchEnd");
+    expect(context.pages()).toHaveLength(1); // the press did not open the site
+
+    await page.locator("#arrange-btn").tap();
+    await expect(note).toBeHidden();
+    const from = await center(handle(page, "a"));
+    const to = await center(page.locator('[data-id="c"]'));
+    await touch("touchStart", from);
+    for (let i = 1; i <= 10; i++) await touch("touchMove", { x: from.x, y: from.y + ((to.y - from.y) * i) / 10 });
+    await touch("touchEnd");
+    expect(await layout(page)).toEqual(["官方 b", "新聞 c a", " d"]);
+    await expect.poll(() => lastOrder(api)?.map((i) => i.id).join("")).toBe("bcad");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await context.close();
   });
 
   // ---- watchlist ---------------------------------------------------------

@@ -55,75 +55,203 @@
         font-size: 13px;
       }
 
-      .bookmark-grid {
+      .bookmark-group {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        grid-template-columns: 132px minmax(0, 1fr);
         gap: var(--s4);
-      }
-
-      .bookmark-card {
-        position: relative;
-        min-width: 0;
-      }
-
-      .bookmark-card-main {
-        display: flex;
-        align-items: center;
-        gap: var(--s3);
-        min-width: 0;
-      }
-
-      .bookmark-icon {
-        flex: 0 0 auto;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 40px;
-        height: 40px;
-        border-radius: var(--radius);
-        background: var(--accent-soft);
-        color: var(--accent);
-        font-weight: 700;
-      }
-
-      .bookmark-card-body {
-        min-width: 0;
-      }
-
-      .bookmark-name {
-        display: block;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        font-weight: 600;
-      }
-
-      .bookmark-url {
-        display: flex;
-        align-items: center;
-        gap: var(--s1);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        color: var(--text-muted);
-        font-size: 12px;
-      }
-
-      .bookmark-note {
-        margin-top: var(--s3);
-        padding-top: var(--s3);
+        padding: var(--s4) 0;
         border-top: 1px solid var(--border);
-        color: var(--text-muted);
-        font-size: 13px;
+      }
+
+      .bookmark-group.plain {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .group-head {
+        min-width: 0;
+      }
+
+      .group-title {
+        margin: 0;
+        padding-top: 10px;
+        color: var(--accent);
+        font-size: 16px;
         overflow-wrap: anywhere;
       }
 
-      .bookmark-actions {
-        position: absolute;
-        top: var(--s2);
-        right: var(--s2);
+      .group-count {
+        margin-left: var(--s1);
+        color: var(--text-muted);
+        font-size: 13px;
+        font-weight: 400;
+      }
+
+      .group-head input {
+        width: 100%;
+      }
+
+      .group-moves {
         display: flex;
         gap: var(--s1);
+        margin-top: var(--s1);
+      }
+
+      .bookmark-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+        align-content: start;
+        gap: 10px;
+        min-height: 44px;
+      }
+
+      .bookmark-tile {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        height: 44px;
+        padding: 0 10px;
+        background: var(--surface);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius);
+        -webkit-touch-callout: none;
+      }
+
+      .bookmark-tile:hover {
+        background: var(--hover);
+      }
+
+      .bookmark-icon {
+        position: relative;
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        overflow: hidden;
+        border-radius: 6px;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .bookmark-icon img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        padding: 3px;
+        background: #fff;
+        object-fit: contain;
+        opacity: 0;
+      }
+
+      .bookmark-icon img.ok {
+        opacity: 1;
+      }
+
+      .bookmark-name {
+        flex: 1;
+        overflow: hidden;
+        color: var(--text);
+        font-size: 14px;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .bookmark-name:hover {
+        text-decoration: none;
+      }
+
+      /* The whole tile opens the site. */
+      .bookmark-name::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: var(--radius);
+      }
+
+      .bookmark-name:focus-visible {
+        outline: none;
+      }
+
+      .bookmark-name:focus-visible::after {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .bookmark-note {
+        position: absolute;
+        z-index: 5;
+        top: calc(100% + 6px);
+        left: 0;
+        right: 0;
+        display: none;
+        max-height: 200px;
+        padding: 6px 10px;
+        overflow: hidden;
+        background: var(--text);
+        border-radius: 6px;
+        color: var(--bg);
+        font-size: 13px;
+        overflow-wrap: anywhere;
+        pointer-events: none;
+      }
+
+      .bookmark-tile.show-note .bookmark-note,
+      .bookmark-name:focus-visible + .bookmark-note {
+        display: block;
+      }
+
+      @media (hover: hover) {
+        .bookmark-tile:hover .bookmark-note {
+          display: block;
+        }
+      }
+
+      .arranging .bookmark-row {
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      }
+
+      .arranging .bookmark-tile {
+        gap: 6px;
+        padding: 0 6px;
+        user-select: none;
+      }
+
+      .arranging .bookmark-name {
+        pointer-events: none;
+      }
+
+      .arranging .bookmark-tile .bookmark-note {
+        display: none;
+      }
+
+      .bookmark-tile.dragging {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+      }
+
+      .bookmark-tile .btn-icon {
+        flex: none;
+      }
+
+      .drag-handle {
+        cursor: grab;
+        touch-action: none;
+      }
+
+      .dragging .drag-handle {
+        cursor: grabbing;
+      }
+
+      .arrange-hint {
+        margin: 0 0 var(--s3);
+        color: var(--text-muted);
+        font-size: 13px;
       }
 
       .btn-icon {
@@ -140,9 +268,49 @@
         cursor: pointer;
       }
 
-      .btn-icon:hover {
+      .btn-icon:hover:not(:disabled) {
         background: var(--hover);
         color: var(--text);
+      }
+
+      .btn-icon:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+
+      @media (max-width: 767px) {
+        .bookmark-group {
+          grid-template-columns: minmax(0, 1fr);
+          gap: var(--s2);
+          padding: var(--s3) 0;
+        }
+
+        .group-title {
+          padding-top: 0;
+        }
+
+        .bookmark-row {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: var(--s2);
+        }
+
+        .arranging .bookmark-row {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .arranging .group-head {
+          display: flex;
+          gap: var(--s2);
+        }
+
+        .arranging .btn-icon {
+          width: 36px;
+          height: 36px;
+        }
+
+        .group-moves {
+          margin-top: 0;
+        }
       }
     </style>
   </head>
@@ -156,6 +324,14 @@
           <p class="page-subtitle">你自己的書籤，存在帳號裡，只有你看得到</p>
         </div>
         <div class="page-actions">
+          <button
+            class="btn btn-secondary"
+            id="arrange-btn"
+            aria-pressed="false"
+            style="display: none"
+          >
+            整理
+          </button>
           <button
             class="btn btn-primary"
             onclick="toggleFormPanel()"
@@ -183,6 +359,11 @@
             <label for="bm-note">備註</label>
             <input type="text" id="bm-note" maxlength="500" placeholder="選填" />
           </div>
+          <div class="field">
+            <label for="bm-group">群組</label>
+            <input type="text" id="bm-group" maxlength="20" list="bm-groups" autocomplete="off" placeholder="選填，可選現有的或輸入新名稱" />
+            <datalist id="bm-groups"></datalist>
+          </div>
           <div class="field field-actions">
             <div class="form-actions">
               <button class="btn btn-primary" id="form-submit-btn">新增</button>
@@ -199,7 +380,7 @@
 
       <div class="loader" id="loading-msg">載入中…</div>
 
-      <div class="bookmark-grid" id="bookmark-grid" style="display: none"></div>
+      <div id="bookmark-grid" style="display: none"></div>
 
       <div id="empty-state" style="display: none"></div>
     </main>
@@ -216,11 +397,12 @@
       // ── Icons ────────────────────────────────────────────────────────────────
       const ICON_PENCIL = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`;
       const ICON_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`;
-      const ICON_LINK = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`;
+      const ICON_GRIP = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="5" r="2"/><circle cx="15" cy="5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="19" r="2"/><circle cx="15" cy="19" r="2"/></svg>`;
 
       // ── State ────────────────────────────────────────────────────────────────
       let bookmarks = [];
       let editingId = null; // null = create mode, otherwise id being edited
+      let arranging = false; // 整理 mode: move, edit, delete
 
       function bmId(bm) {
         return bm._id?.$oid ?? bm._id;
@@ -283,6 +465,11 @@
         document.getElementById("bm-name").value = bm?.name || "";
         document.getElementById("bm-url").value = bm?.url || "";
         document.getElementById("bm-note").value = bm?.note || "";
+        document.getElementById("bm-group").value = bm?.group || "";
+        document.getElementById("bm-groups").innerHTML = groupsOf(bookmarks)
+          .filter((g) => g.name)
+          .map((g) => `<option value="${escAttr(g.name)}"></option>`)
+          .join("");
         document.getElementById("form-error").style.display = "none";
         document.getElementById("bm-name").focus();
         document
@@ -297,6 +484,7 @@
         document.getElementById("bm-name").value = "";
         document.getElementById("bm-url").value = "";
         document.getElementById("bm-note").value = "";
+        document.getElementById("bm-group").value = "";
         document.getElementById("form-error").style.display = "none";
       }
 
@@ -310,6 +498,7 @@
         const name = nameInput.value.trim();
         const url = webUrl(urlInput.value.trim());
         const note = noteInput.value.trim();
+        const group = document.getElementById("bm-group").value.trim();
 
         if (!name) {
           errDiv.textContent = "請輸入書籤名稱";
@@ -326,16 +515,17 @@
 
         try {
           if (editingId) {
-            await api(bookmarkPath(editingId), "PUT", { name, url, note });
+            await api(bookmarkPath(editingId), "PUT", { name, url, note, group });
             const bm = bookmarks.find((b) => bmId(b) === editingId);
             if (bm) {
               bm.name = name;
               bm.url = url;
               bm.note = note;
+              bm.group = group;
             }
           } else {
-            const created = await api("", "POST", { name, url, note });
-            bookmarks.push({ _id: created.inserted_id, name, url, note });
+            const created = await api("", "POST", { name, url, note, group });
+            bookmarks.push({ _id: created.inserted_id, name, url, note, group });
           }
           closeFormPanel();
           renderBookmarks();
@@ -369,11 +559,71 @@
         }
       }
 
+      // Groups in the order their first bookmark appears; ungrouped ones last.
+      function groupsOf(items) {
+        const groups = new Map();
+        for (const bm of items) {
+          const name = bm.group || "";
+          if (!groups.has(name)) groups.set(name, { name, items: [] });
+          groups.get(name).items.push(bm);
+        }
+        return [...groups.values()].sort((a, b) => !a.name - !b.name);
+      }
+
+      // White text stays readable on each of these in both themes.
+      const ICON_COLORS = ["#2f6fde", "#1b7a7a", "#b54f16", "#5b4bc4", "#a63a6b", "#367036", "#8a5f10", "#475569"];
+
+      function iconHtml(bm) {
+        const host = hostnameOf(bm.url);
+        let hash = 0;
+        for (const c of host) hash = (hash * 31 + c.codePointAt(0)) >>> 0;
+        const letter = [...(bm.name || "").trim()][0] || "?";
+        // The site's own icon covers the letter once it loads; many sites have none there.
+        const src = /^https:/i.test(bm.url)
+          ? `<img src="${escAttr(new URL("/favicon.ico", bm.url).href)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+          : "";
+        return `<span class="bookmark-icon" aria-hidden="true" style="background:${ICON_COLORS[hash % ICON_COLORS.length]}">${escHtml(letter)}${src}</span>`;
+      }
+
+      function tileHtml(bm) {
+        const name = escAttr(bm.name);
+        const before = arranging
+          ? `<button class="btn-icon drag-handle" title="拖曳排序，或用方向鍵移動" aria-label="移動 ${name}">${ICON_GRIP}</button>`
+          : "";
+        const after = arranging
+          ? `<button class="btn-icon" data-action="edit" title="編輯" aria-label="編輯 ${name}">${ICON_PENCIL}</button><button class="btn-icon" data-action="delete" title="刪除" aria-label="刪除 ${name}">${ICON_TRASH}</button>`
+          : "";
+        const note = bm.note ? `<span class="bookmark-note">${escHtml(bm.note)}</span>` : "";
+        return `<div class="bookmark-tile" data-id="${escAttr(bmId(bm))}">${before}${iconHtml(bm)}<a class="bookmark-name" href="${escAttr(bm.url)}" draggable="false" target="_blank" rel="noopener noreferrer">${escHtml(bm.name)}</a>${note}${after}</div>`;
+      }
+
+      function groupHtml(group, i, groups) {
+        const named = groups.filter((g) => g.name).length;
+        const title = group.name || "未分組";
+        let head = `<h2 class="group-title">${escHtml(title)}<span class="group-count">${group.items.length}</span></h2>`;
+        if (arranging) {
+          const moves = group.name
+            ? `<div class="group-moves"><button class="btn-icon" data-action="group-up" title="群組上移" aria-label="${escAttr(title)} 上移"${i === 0 ? " disabled" : ""}>↑</button><button class="btn-icon" data-action="group-down" title="群組下移" aria-label="${escAttr(title)} 下移"${i >= named - 1 ? " disabled" : ""}>↓</button></div>`
+            : "";
+          head = `<input type="text" class="group-name" maxlength="20" value="${escAttr(group.name)}" placeholder="未分組" aria-label="群組名稱">${moves}`;
+        }
+        // Nobody has sorted anything yet: a lone "未分組" heading says nothing.
+        const plain = !arranging && !named;
+        return `<section class="bookmark-group${plain ? " plain" : ""}" data-group="${escAttr(group.name)}">${plain ? "" : `<div class="group-head">${head}</div>`}<div class="bookmark-row">${group.items.map(tileHtml).join("")}</div></section>`;
+      }
+
       function renderBookmarks() {
         document.getElementById("loading-msg").style.display = "none";
         document.getElementById("bookmark-state").innerHTML = "";
         const grid = document.getElementById("bookmark-grid");
         const emptyState = document.getElementById("empty-state");
+        const arrangeBtn = document.getElementById("arrange-btn");
+
+        if (bookmarks.length === 0) arranging = false;
+        arrangeBtn.style.display = bookmarks.length ? "inline-block" : "none";
+        arrangeBtn.textContent = arranging ? "完成" : "整理";
+        arrangeBtn.setAttribute("aria-pressed", String(arranging));
+        grid.classList.toggle("arranging", arranging);
 
         if (bookmarks.length === 0) {
           grid.style.display = "none";
@@ -388,31 +638,168 @@
         }
 
         emptyState.style.display = "none";
-        grid.style.display = "grid";
+        grid.style.display = "block";
+        const hint = arranging
+          ? '<p class="arrange-hint">拖曳左側握把可換位置或換群組，改群組名稱會套用到整組。要開新群組，按書籤的編輯填新名稱。</p>'
+          : "";
+        grid.innerHTML = hint + groupsOf(bookmarks).map(groupHtml).join("");
+        for (const img of grid.querySelectorAll(".bookmark-icon img")) {
+          img.onload = () => img.classList.add("ok");
+          img.onerror = () => img.remove();
+        }
+      }
 
-        grid.innerHTML = bookmarks
-          .map((bm) => {
-            const id = bmId(bm);
-            const note = bm.note
-              ? `<div class="bookmark-note">${escHtml(bm.note)}</div>`
-              : "";
-            const actions = `<div class="bookmark-actions">
-                 <button class="btn-icon" title="編輯" onclick='openFormPanelById(${JSON.stringify(id)})'>${ICON_PENCIL}</button>
-                 <button class="btn-icon" title="刪除" onclick='deleteBookmark(${JSON.stringify(id)})'>${ICON_TRASH}</button>
-               </div>`;
-            return `<div class="card bookmark-card">
-            ${actions}
-            <div class="bookmark-card-main">
-              <div class="bookmark-icon">${escHtml((bm.name || "?").trim().charAt(0) || "?")}</div>
-              <div class="bookmark-card-body">
-                <a class="bookmark-name" href="${escAttr(bm.url)}" target="_blank" rel="noopener noreferrer">${escHtml(bm.name)}</a>
-                <div class="bookmark-url">${ICON_LINK}${escHtml(hostnameOf(bm.url))}</div>
-              </div>
-            </div>
-            ${note}
-          </div>`;
-          })
-          .join("");
+      // ── Arrange ──────────────────────────────────────────────────────────────
+      let saving = Promise.resolve();
+
+      // One request at a time, so a slow older save cannot land after a newer one.
+      function saveArrangement() {
+        const items = bookmarks.map((bm) => ({ id: bmId(bm), group: bm.group || "" }));
+        saving = saving.then(() => api("/order", "PUT", { items })).catch(async (e) => {
+          await loadBookmarks(); // back to what is really stored
+          const state = document.getElementById("bookmark-state");
+          if (!state.innerHTML)
+            UIData.renderState(state, "error", {
+              message: `排列沒有存到：${e.message}`,
+              onRetry: loadBookmarks,
+            });
+        });
+      }
+
+      function setArrangement(groups) {
+        bookmarks = groups.flatMap((g) => g.items.map((bm) => Object.assign(bm, { group: g.name })));
+        renderBookmarks();
+        saveArrangement();
+      }
+
+      // The page's current layout, after tiles were moved around in it.
+      function setArrangementFromPage() {
+        const byId = new Map(bookmarks.map((bm) => [bmId(bm), bm]));
+        setArrangement(
+          [...document.querySelectorAll("#bookmark-grid .bookmark-group")].map((el) => ({
+            name: el.dataset.group,
+            items: [...el.querySelectorAll(".bookmark-tile")].map((t) => byId.get(t.dataset.id)),
+          })),
+        );
+      }
+
+      function moveGroup(name, step) {
+        const groups = groupsOf(bookmarks);
+        const i = groups.findIndex((g) => g.name === name);
+        [groups[i], groups[i + step]] = [groups[i + step], groups[i]];
+        setArrangement(groups);
+      }
+
+      function renameGroup(from, to) {
+        for (const bm of bookmarks) if ((bm.group || "") === from) bm.group = to;
+        setArrangement(groupsOf(bookmarks));
+      }
+
+      // Arrow keys: one place back or forward, on into the neighbouring group.
+      function moveTile(tile, step) {
+        const row = tile.parentElement;
+        const near = step < 0 ? tile.previousElementSibling : tile.nextElementSibling;
+        if (near) {
+          if (step < 0) near.before(tile);
+          else near.after(tile);
+        } else {
+          const rows = [...document.querySelectorAll("#bookmark-grid .bookmark-row")];
+          const next = rows[rows.indexOf(row) + step];
+          if (!next) return;
+          if (step < 0) next.append(tile);
+          else next.prepend(tile);
+        }
+        const id = tile.dataset.id;
+        setArrangementFromPage();
+        document.querySelector(`.bookmark-tile[data-id="${CSS.escape(id)}"] .drag-handle`).focus();
+      }
+
+      function startDrag(tile, start) {
+        let moved = false;
+        tile.classList.add("dragging");
+        const move = (e) => {
+          if (e.pointerId !== start.pointerId) return;
+          if (e.clientY < 90) scrollBy(0, -12);
+          else if (e.clientY > innerHeight - 50) scrollBy(0, 12);
+          const el = document.elementFromPoint(e.clientX, e.clientY);
+          const over = el?.closest(".bookmark-tile");
+          const row = el?.closest(".bookmark-group")?.querySelector(".bookmark-row");
+          if (over === tile || !row) return;
+          if (over) {
+            const isBefore = over.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING;
+            if (isBefore) over.before(tile);
+            else over.after(tile);
+          } else if (row !== tile.parentElement) row.append(tile);
+          else return;
+          moved = true;
+        };
+        const end = (e) => {
+          if (e.pointerId !== start.pointerId) return;
+          document.removeEventListener("pointermove", move);
+          document.removeEventListener("pointerup", end);
+          document.removeEventListener("pointercancel", end);
+          tile.classList.remove("dragging");
+          if (!moved) return;
+          if (e.type === "pointerup") setArrangementFromPage();
+          else renderBookmarks();
+        };
+        document.addEventListener("pointermove", move);
+        document.addEventListener("pointerup", end);
+        document.addEventListener("pointercancel", end);
+      }
+
+      // Touch screens have no hover: a long press shows the note instead.
+      function pressForNote(tile) {
+        const timer = setTimeout(() => tile.classList.add("show-note"), 450);
+        const stop = () => clearTimeout(timer);
+        for (const type of ["pointerup", "pointercancel"])
+          document.addEventListener(type, stop, { once: true });
+      }
+
+      function initGrid() {
+        const grid = document.getElementById("bookmark-grid");
+        const tileOf = (e) => e.target.closest(".bookmark-tile");
+
+        document.getElementById("arrange-btn").addEventListener("click", () => {
+          arranging = !arranging;
+          closeFormPanel();
+          renderBookmarks();
+        });
+        document.addEventListener("pointerdown", () => {
+          for (const t of grid.querySelectorAll(".show-note")) t.classList.remove("show-note");
+        });
+        grid.addEventListener("pointerdown", (e) => {
+          const tile = tileOf(e);
+          if (!tile) return;
+          if (e.target.closest(".drag-handle")) {
+            if (e.button === 0 && e.isPrimary) startDrag(tile, e);
+          } else if (!arranging && e.pointerType === "touch" && tile.querySelector(".bookmark-note"))
+            pressForNote(tile);
+        });
+        grid.addEventListener("contextmenu", (e) => {
+          if (e.pointerType === "touch" && tileOf(e)?.querySelector(".bookmark-note")) e.preventDefault();
+        });
+        grid.addEventListener("click", (e) => {
+          const tile = tileOf(e);
+          if (tile?.classList.contains("show-note")) return e.preventDefault();
+          const action = e.target.closest("[data-action]")?.dataset.action;
+          const group = e.target.closest(".bookmark-group")?.dataset.group;
+          if (action === "edit") openFormPanelById(tile.dataset.id);
+          else if (action === "delete") deleteBookmark(tile.dataset.id);
+          else if (action === "group-up") moveGroup(group, -1);
+          else if (action === "group-down") moveGroup(group, 1);
+        });
+        grid.addEventListener("keydown", (e) => {
+          const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+          if (e.target.closest(".drag-handle") && step) {
+            e.preventDefault();
+            moveTile(tileOf(e), step);
+          } else if (e.target.matches(".group-name") && e.key === "Enter") e.target.blur();
+        });
+        grid.addEventListener("change", (e) => {
+          if (!e.target.matches(".group-name")) return;
+          renameGroup(e.target.closest(".bookmark-group").dataset.group, e.target.value.trim());
+        });
       }
 
       function openFormPanelById(id) {
@@ -427,12 +814,14 @@
       document
         .getElementById("form-submit-btn")
         .addEventListener("click", submitForm);
-      ["bm-name", "bm-url", "bm-note"].forEach((id) => {
+      ["bm-name", "bm-url", "bm-note", "bm-group"].forEach((id) => {
         document.getElementById(id).addEventListener("keydown", (e) => {
           if (e.key === "Enter") submitForm();
           if (e.key === "Escape") closeFormPanel();
         });
       });
+
+      initGrid();
 
       async function loadBookmarks() {
         const stateEl = document.getElementById("bookmark-state");
@@ -441,6 +830,7 @@
         stateEl.innerHTML = "";
         loadingEl.style.display = "";
         addBtn.style.display = "none";
+        document.getElementById("arrange-btn").style.display = "none";
         document.getElementById("bookmark-grid").style.display = "none";
         document.getElementById("empty-state").style.display = "none";
         try {
