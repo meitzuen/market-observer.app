@@ -25,7 +25,7 @@ test.describe("desktop shell", () => {
     await strategy.click();
     await expect(strategy).toHaveAttribute("aria-expanded", "true");
     await expect(page.locator("#mega-3 .mega-item b")).toHaveText([
-      "策略回測", "布林回測", "動能策略", "處置策略", "飆股", "策略研究",
+      "策略回測", "布林回測", "動能策略", "處置策略", "飆股", "研究文章",
     ]);
     await page.keyboard.press("Escape");
     await expect(strategy).toHaveAttribute("aria-expanded", "false");

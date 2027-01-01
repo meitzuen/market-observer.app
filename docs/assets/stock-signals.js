@@ -19,7 +19,7 @@
     rsi2_oversold: { name: "RSI(2) 超跌", dir: 1, href: "tech-signals" },
     bollinger_pullback: { name: "布林月線回測", dir: 1, href: "bollinger" },
     bollinger_squeeze: { name: "布林窄帶開口", dir: 1, href: "bollinger" },
-    xiaoge_long: { name: "小哥多方（當沖）", dir: 1, href: "xiaoge-strategy", dayTrade: true },
+    xiaoge_long: { name: "當沖多方", dir: 1, href: "xiaoge-strategy", dayTrade: true },
     momentum_trend: { name: "動能：趨勢", dir: 1, href: "momentum" },
     momentum_breakout: { name: "動能：突破", dir: 1, href: "momentum" },
     momentum_volume_a: { name: "動能：爆量長紅", dir: 1, href: "momentum" },
@@ -28,7 +28,7 @@
     gap_drop: { name: "向下跳空", dir: -1, href: "gap" },
     vol_candle_black: { name: "爆量長黑", dir: -1, href: "volume-candle" },
     hs_top: { name: "頭肩頂跌破", dir: -1, href: "head-shoulders" },
-    xiaoge_short: { name: "小哥空方（當沖）", dir: -1, href: "xiaoge-strategy", dayTrade: true },
+    xiaoge_short: { name: "當沖空方", dir: -1, href: "xiaoge-strategy", dayTrade: true },
   };
   const ORDER = Object.keys(STRATEGIES);
 
@@ -241,7 +241,7 @@
 
     const note = hasStats
       ? "勝率與淨超額是「這個策略過去所有股票」的成績，不是這檔股票的。隔日開盤進場、扣成本，淨超額＝比全市場平均多賺或少賺多少，" +
-        `在 ±${EVEN * 100}% 以內算差不多，少於 ${MIN_N} 筆算樣本不足。小哥策略固定看當沖，均值回歸固定看它自己的出場規則。`
+        `在 ±${EVEN * 100}% 以內算差不多，少於 ${MIN_N} 筆算樣本不足。當沖策略固定看當天進出，均值回歸固定看它自己的出場規則。`
       : "回測成績暫時載入不到，先只列出訊號。";
     return (
       head +

@@ -45,7 +45,7 @@
 | 策略 | `surge` | 飆股分析：起漲日後漲到各門檻所需交易日 |
 | 策略 | `research` | 各策略的回測研究報告 |
 | 權證 | `warrant-filter`、`premium-warrant` | 權證篩選器、精選權證 |
-| 當沖 | `day-trade-calculator`、`xiaoge-strategy` | 當沖損益與成本試算、小哥策略當沖選股（多方／空方） |
+| 當沖 | `day-trade-calculator`、`xiaoge-strategy` | 當沖損益與成本試算、當沖策略選股（多方／空方） |
 | 工具 | `bookmark`、`portfolio` | 網頁書籤（需登入，每位使用者各自一份）、持股試算（停損風險、產業集中度、已實現損益與各策略成績，可匯入富邦、國泰的未實現損益 CSV，存在瀏覽器） |
 | 工具 | `margin-calculator` | 融資融券維持率與追繳價試算 |
 | 工具 | `gain-calculator` | 連續漲跌後的股價試算 |

@@ -1,7 +1,7 @@
 (function (root) {
   "use strict";
 
-  // 策略研究頁：題目清單 docs/research/index.json，每個題目的結果 docs/research/{slug}.json。
+  // 研究文章頁：題目清單 docs/research/index.json，每個題目的結果 docs/research/{slug}.json。
   // 結果檔是通用格式（kpis / sections[{title, note, chart, table}]），新題目不用改這支程式。
 
   const esc = (s) =>
@@ -293,7 +293,7 @@
       return;
     }
     if (push) history.pushState({ slug: meta.slug }, "", "?topic=" + encodeURIComponent(meta.slug));
-    document.title = `${meta.title} | 策略研究 | Market Observer`;
+    document.title = `${meta.title} | 研究文章 | Market Observer`;
     box.innerHTML = '<div class="loader">載入中…</div>';
     try {
       const report = await getJson(BASE + encodeURIComponent(meta.slug) + ".json");
