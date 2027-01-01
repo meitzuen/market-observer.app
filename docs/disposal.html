@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Disposal Strategy | 處置股策略</title>
+    <title>Disposal Strategy | 處置策略</title>
     <link rel="icon" href="assets/favicon.png" type="image/png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,7 +18,12 @@
       .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--s3); }
       .hit { font-weight: 700; }
       #stats-progress { margin-left: 8px; }
-      .filter-pill select { width: auto; }
+      .filter-pill select, .filter-pill input[type="date"] { width: auto; }
+      [data-backtest]:empty + .card { margin-top: var(--s4); }
+      .sort-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+      .sort-btn:hover { color: var(--accent); }
+      [aria-sort="ascending"] .sort-btn::after { content: " ↑"; color: var(--accent); }
+      [aria-sort="descending"] .sort-btn::after { content: " ↓"; color: var(--accent); }
     </style>
   </head>
   <body>
@@ -27,8 +32,8 @@
     <div class="container" id="main">
       <div class="page-header">
         <div>
-          <h1 class="page-title">處置股策略</h1>
-          <p class="page-subtitle">明日可能處置名單與觸發價、處置中與出關倒數、處置期間歷史表現。資料來源：證交所、櫃買中心公告，每日收盤後更新；名單每日快照存於 R2，可選日期回看並對照後續是否被處置。</p>
+          <h1 class="page-title">處置策略</h1>
+          <p class="page-subtitle">明日可能處置名單與觸發價、處置中與出關倒數、處置紀錄查詢、處置期間歷史表現。資料來源：證交所、櫃買中心公告，每日收盤後更新；名單每日快照存於 R2，可選日期回看並對照後續是否被處置。</p>
         </div>
       </div>
 
@@ -98,6 +103,52 @@
         <div id="active-state"></div>
       </div>
 
+      <div class="card" id="records">
+        <div class="card-title">
+          <span>處置紀錄查詢</span>
+          <span class="muted" id="query-count"></span>
+        </div>
+        <div class="toolbar">
+          <label class="filter-pill">
+            <span>市場:</span>
+            <select id="query-market" class="select-input">
+              <option value="">全部</option>
+              <option value="twse">上市</option>
+              <option value="tpex">上櫃</option>
+            </select>
+          </label>
+          <label class="filter-pill">
+            <span>處置期間 起:</span>
+            <input type="date" id="query-start" class="date-input" />
+          </label>
+          <label class="filter-pill">
+            <span>迄:</span>
+            <input type="date" id="query-end" class="date-input" />
+          </label>
+          <button id="query-btn" class="btn btn-primary">查詢</button>
+        </div>
+        <div class="table-container sticky">
+          <table>
+            <thead>
+              <tr id="query-head">
+                <th data-key="publish_date"><button type="button" class="sort-btn">發布日期</button></th>
+                <th data-key="market"><button type="button" class="sort-btn">市場</button></th>
+                <th data-key="id"><button type="button" class="sort-btn">代號</button></th>
+                <th data-key="name"><button type="button" class="sort-btn">名稱</button></th>
+                <th data-key="measure"><button type="button" class="sort-btn">處置措施</button></th>
+                <th data-key="accumulated" class="num"><button type="button" class="sort-btn">次數</button></th>
+                <th data-key="from"><button type="button" class="sort-btn">起</button></th>
+                <th data-key="to"><button type="button" class="sort-btn">迄</button></th>
+                <th data-key="condition"><button type="button" class="sort-btn">處置條件</button></th>
+              </tr>
+            </thead>
+            <tbody id="query-list"></tbody>
+          </table>
+        </div>
+        <div id="query-state"></div>
+        <p class="muted">列出處置期間與所選日期範圍有重疊的紀錄，包含已出關的個股。</p>
+      </div>
+
       <div data-backtest="disposal_watch"></div>
 
       <div class="card">
@@ -135,7 +186,7 @@
     </div>
 
     <script src="assets/data.js"></script>
-    <script src="assets/shell.js?v=rename1"></script>
+    <script src="assets/shell.js?v=disposal1"></script>
     <script src="assets/backtest-card.js"></script>
     <script>
       const API = "https://market.smallplum.xyz/api/mktobs";
@@ -275,19 +326,44 @@
         }
       }
 
+      // ---- 處置公告（「處置中」與「紀錄查詢」共用） ----
+      const cleanCondition = (s) => String(s ?? "").replace(/\s*\(\.\/[^)]*\)?\s*$/, "");
+      const daysAgo = (n) => {
+        const d = new Date();
+        d.setDate(d.getDate() - n);
+        return ymd(d);
+      };
+      const RECENT_START = daysAgo(21);
+      const punishCache = new Map(); // url -> { at, rows: Promise }; the API itself caches 10 minutes
+
+      function fetchPunish(market, start, end) {
+        const url = `${API}/${market}/daily/punishment?start_date=${start}&end_date=${end}`;
+        const hit = punishCache.get(url);
+        if (hit && Date.now() - hit.at < 600000) return hit.rows;
+        const rows = getJSON(url).then((list) =>
+          list.map((r) => ({ market, ...r, condition: cleanCondition(r.condition) })),
+        );
+        rows.catch(() => punishCache.delete(url));
+        punishCache.set(url, { at: Date.now(), rows });
+        return rows;
+      }
+
+      // The exchanges match on the disposal period overlapping the range, not on the
+      // publish date. Ranges inside the last 21 days reuse the rows loaded for 處置中.
+      function punishBetween(market, start, end) {
+        if (start < RECENT_START || end > today) return fetchPunish(market, start, end);
+        return fetchPunish(market, RECENT_START, today).then((rows) =>
+          rows.filter((r) => r.from <= end && r.to >= start),
+        );
+      }
+
       // ---- 處置中 / 出關倒數 ----
       async function loadActive() {
         const tbody = document.getElementById("active-list");
         const stateEl = document.getElementById("active-state");
         UIData.renderState(stateEl, "loading", { rows: 3 });
-        const start = new Date();
-        start.setDate(start.getDate() - 21);
         const results = await Promise.allSettled(
-          Object.keys(MARKETS).map((m) =>
-            getJSON(`${API}/${m}/daily/punishment?start_date=${ymd(start)}&end_date=${today}`).then((rows) =>
-              rows.map((r) => ({ market: m, ...r })),
-            ),
-          ),
+          Object.keys(MARKETS).map((m) => fetchPunish(m, RECENT_START, today)),
         );
         let failed = 0;
         const seen = new Set();
@@ -329,6 +405,70 @@
         } else {
           stateEl.innerHTML = failed ? '<div class="banner banner-warn">部分市場載入失敗</div>' : "";
         }
+      }
+
+      // ---- 處置紀錄查詢 ----
+      let queryRows = [];
+      let querySort = { key: "publish_date", dir: -1 };
+      let querySeq = 0;
+
+      function renderQuery() {
+        const { key, dir } = querySort;
+        const val = (r) => (key === "accumulated" ? parseInt(r[key], 10) || 0 : String(r[key] ?? ""));
+        queryRows.sort((a, b) => {
+          const x = val(a);
+          const y = val(b);
+          return x < y ? -dir : x > y ? dir : a.id.localeCompare(b.id);
+        });
+        document.querySelectorAll("#query-head th").forEach((th) => {
+          th.setAttribute("aria-sort", th.dataset.key !== key ? "none" : dir > 0 ? "ascending" : "descending");
+        });
+        document.getElementById("query-list").innerHTML = queryRows
+          .map(
+            (it) => `<tr>
+              <td>${esc(it.publish_date)}</td>
+              <td>${MARKETS[it.market]}</td>
+              <td>${/^\d{4}$/.test(it.id) ? `<a class="stock-link" href="stock?id=${encodeURIComponent(it.id)}">${esc(it.id)}</a>` : esc(it.id)}</td>
+              <td style="font-weight:600">${esc(it.name)}</td>
+              <td><span class="badge badge-danger">${esc(it.measure)}</span></td>
+              <td class="num">${esc(it.accumulated)}</td>
+              <td>${esc(it.from)}</td>
+              <td>${esc(it.to)}</td>
+              <td class="wrap muted">${esc(it.condition)}</td>
+            </tr>`,
+          )
+          .join("");
+      }
+
+      async function runQuery() {
+        const seq = ++querySeq;
+        const stateEl = document.getElementById("query-state");
+        const countEl = document.getElementById("query-count");
+        const market = document.getElementById("query-market").value;
+        const start = document.getElementById("query-start").value;
+        const end = document.getElementById("query-end").value;
+        queryRows = [];
+        renderQuery();
+        countEl.textContent = "";
+        if (!start || !end || start > end) {
+          UIData.renderState(stateEl, "empty", { title: "日期範圍不正確", hint: "請填入起迄日期，且起日不可晚於迄日" });
+          return;
+        }
+        UIData.renderState(stateEl, "loading", { rows: 3 });
+        const markets = market ? [market] : Object.keys(MARKETS);
+        const results = await Promise.allSettled(markets.map((m) => punishBetween(m, start, end)));
+        if (seq !== querySeq) return; // a newer query took over
+        const ok = results.filter((r) => r.status === "fulfilled");
+        queryRows = ok.flatMap((r) => r.value);
+        renderQuery();
+        if (!ok.length) {
+          UIData.renderState(stateEl, "error", { message: "資料載入失敗", onRetry: runQuery });
+          return;
+        }
+        countEl.textContent = `共 ${queryRows.length} 筆`;
+        if (ok.length < markets.length) stateEl.innerHTML = '<div class="banner banner-warn">部分市場載入失敗</div>';
+        else if (!queryRows.length) UIData.renderState(stateEl, "empty", { title: "沒有符合的資料", hint: "請調整日期或市場" });
+        else stateEl.innerHTML = "";
       }
 
       // ---- 歷史統計 ----
@@ -459,6 +599,22 @@
       loadWatchDays();
       loadWatch();
       loadActive();
+
+      document.getElementById("query-start").value = daysAgo(7);
+      document.getElementById("query-end").value = today;
+      document.getElementById("query-btn").addEventListener("click", runQuery);
+      ["query-market", "query-start", "query-end"].forEach((id) =>
+        document.getElementById(id).addEventListener("keydown", (e) => {
+          if (e.key === "Enter") runQuery();
+        }),
+      );
+      document.getElementById("query-head").addEventListener("click", (e) => {
+        const key = e.target.closest(".sort-btn")?.parentElement.dataset.key;
+        if (!key) return;
+        querySort = { key, dir: querySort.key === key ? -querySort.dir : -1 };
+        renderQuery();
+      });
+      runQuery();
     </script>
   </body>
 </html>
