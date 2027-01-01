@@ -37,6 +37,8 @@ test.describe("collection pages behaviour", () => {
     { _id: { $oid: "b2" }, name: "Beta Site", url: "https://beta.example.org/y", note: "" },
   ];
 
+  const MEMBER = { email: "member@example.com", admin: false };
+
   async function mockBookmarks(page, opts = {}) {
     const state = { items: opts.items || BOOKMARKS(), fail: !!opts.fail, calls: [] };
     await page.route(/\/api\/mktobs\/bookmark/, async (route) => {
@@ -48,7 +50,8 @@ test.describe("collection pages behaviour", () => {
         if (state.fail) return route.abort();
         return route.fulfill(json(state.items));
       }
-      if (req.method() === "POST") return route.fulfill(json({ _id: "c3", ...body }));
+      if (state.refuse) return route.fulfill(json({ detail: state.refuse.detail }, state.refuse.status));
+      if (req.method() === "POST") return route.fulfill(json({ inserted_id: "c3" }, 201));
       if (req.method() === "PUT") return route.fulfill(json({ ok: true }));
       return route.fulfill(json({ ok: true }));
     });
@@ -58,6 +61,7 @@ test.describe("collection pages behaviour", () => {
   test("bookmark: fixture items render as cards linking out", async ({ page }) => {
     const errors = collectErrors(page);
     const api = await mockBookmarks(page);
+    await signIn(page, MEMBER);
     await page.goto("/bookmark.html");
     const cards = page.locator("#bookmark-grid .bookmark-card");
     await expect(cards).toHaveCount(api.items.length);
@@ -69,16 +73,45 @@ test.describe("collection pages behaviour", () => {
     }
     await expect(cards.nth(0).locator(".bookmark-note")).toHaveText(api.items[0].note);
     await expect(cards.nth(1).locator(".bookmark-note")).toHaveCount(0);
-    // not admin: no add button, no edit/delete
-    await expect(page.locator("#toggle-form-btn")).toBeHidden();
-    await expect(page.locator(".bookmark-actions")).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
-  test("bookmark: admin add, edit and delete use the API", async ({ page }) => {
+  test("bookmark: signed out asks to sign in and requests nothing", async ({ page }) => {
+    const api = await mockBookmarks(page);
+    await page.goto("/bookmark.html");
+    await expect(page.locator("#bookmark-state .gate")).toContainText("網頁書籤");
+    await expect(page.locator("#toggle-form-btn")).toBeHidden();
+    await expect(page.locator("#loading-msg")).toBeHidden();
+    expect(api.calls).toEqual([]);
+  });
+
+  test("bookmark: addresses get https:// and bad ones or refusals are explained", async ({ page }) => {
+    const api = await mockBookmarks(page);
+    await signIn(page, MEMBER);
+    await page.goto("/bookmark.html");
+    await page.locator("#toggle-form-btn").click();
+    await page.locator("#bm-name").fill("X");
+    for (const bad of ["", "javascript:alert(1)", "a b"]) {
+      await page.locator("#bm-url").fill(bad);
+      await page.locator("#form-submit-btn").click();
+      await expect(page.locator("#form-error")).toContainText("請輸入正確的網址");
+    }
+    expect(api.calls.filter((c) => c.method === "POST")).toEqual([]);
+
+    await page.locator("#bm-url").fill("www.twse.com.tw");
+    api.refuse = { status: 409, detail: "書籤數量已達上限" };
+    await page.locator("#form-submit-btn").click();
+    await expect(page.locator("#form-error")).toContainText("書籤數量已達上限");
+    api.refuse = null;
+    await page.locator("#form-submit-btn").click();
+    await expect(page.locator("#bookmark-grid .bookmark-card")).toHaveCount(3);
+    expect(api.calls.at(-1).body.url).toBe("https://www.twse.com.tw");
+  });
+
+  test("bookmark: an ordinary member adds, edits and deletes their own", async ({ page }) => {
     const errors = collectErrors(page);
     const api = await mockBookmarks(page);
-    await mockAuth(page, true);
+    await signIn(page, MEMBER);
     await page.goto("/bookmark.html");
     const cards = page.locator("#bookmark-grid .bookmark-card");
     await expect(cards).toHaveCount(2);
@@ -94,13 +127,20 @@ test.describe("collection pages behaviour", () => {
     expect(post.body).toEqual({ name: "Gamma", url: "https://gamma.example.net/z", note: "g note" });
     await expect(cards.nth(2).locator("a.bookmark-name")).toHaveText("Gamma");
 
+    // the new one can be edited right away
+    await cards.nth(2).locator('.btn-icon[title="編輯"]').click();
+    await page.locator("#bm-note").fill("g2");
+    await page.locator("#form-submit-btn").click();
+    await expect(cards.nth(2).locator(".bookmark-note")).toHaveText("g2");
+    expect(api.calls.at(-1).url).toContain("/bookmark/c3");
+
     // edit the first card
     await cards.nth(0).locator('.btn-icon[title="編輯"]').click();
     await expect(page.locator("#bm-name")).toHaveValue("Alpha Site");
     await page.locator("#bm-name").fill("Alpha Renamed");
     await page.locator("#form-submit-btn").click();
     await expect(cards.nth(0).locator("a.bookmark-name")).toHaveText("Alpha Renamed");
-    const put = api.calls.find((c) => c.method === "PUT");
+    const put = api.calls.findLast((c) => c.method === "PUT");
     expect(put.url).toContain("/bookmark/a1");
     expect(put.body.name).toBe("Alpha Renamed");
 
@@ -116,6 +156,7 @@ test.describe("collection pages behaviour", () => {
 
   test("bookmark: empty collection shows the empty state", async ({ page }) => {
     await mockBookmarks(page, { items: [] });
+    await signIn(page, MEMBER);
     await page.goto("/bookmark.html");
     await expect(page.locator("#empty-state .empty-state")).toBeVisible();
     await expect(page.locator("#bookmark-grid")).toBeHidden();
@@ -125,6 +166,7 @@ test.describe("collection pages behaviour", () => {
   test("bookmark: failed API shows error state and Retry recovers", async ({ page }) => {
     const errors = collectErrors(page);
     const api = await mockBookmarks(page, { fail: true });
+    await signIn(page, MEMBER);
     await page.goto("/bookmark.html");
     const banner = page.locator("#bookmark-state .banner-error");
     await expect(banner).toBeVisible();

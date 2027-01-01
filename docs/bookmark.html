@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>常用連結 | Market Observer</title>
+    <title>網頁書籤 | Market Observer</title>
     <link rel="icon" href="assets/favicon.png" type="image/png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -152,8 +152,8 @@
     <main class="container" id="main">
       <div class="page-header">
         <div>
-          <h1 class="page-title">常用連結</h1>
-          <p class="page-subtitle">常用外部連結</p>
+          <h1 class="page-title">網頁書籤</h1>
+          <p class="page-subtitle">你自己的書籤，存在帳號裡，只有你看得到</p>
         </div>
         <div class="page-actions">
           <button
@@ -162,26 +162,26 @@
             id="toggle-form-btn"
             style="display: none"
           >
-            ＋ 新增連結
+            ＋ 新增書籤
           </button>
         </div>
       </div>
 
       <!-- Add / edit panel -->
       <div class="card form-panel" id="form-panel">
-        <h2 class="card-title" id="form-panel-title">新增連結</h2>
+        <h2 class="card-title" id="form-panel-title">新增書籤</h2>
         <div class="form-row">
           <div class="field">
             <label for="bm-name">名稱</label>
-            <input type="text" id="bm-name" placeholder="ex: 股票分價量表" />
+            <input type="text" id="bm-name" maxlength="100" placeholder="ex: 股票分價量表" />
           </div>
           <div class="field">
             <label for="bm-url">網址</label>
-            <input type="text" id="bm-url" placeholder="https://..." />
+            <input type="text" id="bm-url" inputmode="url" maxlength="2000" placeholder="https://..." />
           </div>
           <div class="field">
             <label for="bm-note">備註</label>
-            <input type="text" id="bm-note" placeholder="選填" />
+            <input type="text" id="bm-note" maxlength="500" placeholder="選填" />
           </div>
           <div class="field field-actions">
             <div class="form-actions">
@@ -205,14 +205,11 @@
     </main>
 
     <script src="assets/data.js"></script>
-    <script src="assets/shell.js?v=wish1"></script>
+    <script src="assets/shell.js?v=wish2"></script>
     <script src="assets/fmt.js"></script>
     <script src="assets/auth.js?v=member1"></script>
+    <script src="assets/account.js?v=members3"></script>
     <script>
-      // ── Mode ────────────────────────────────────────────────────────────────
-      // Admin mode comes from the login session (resolved in init), not the URL.
-      let isManage = false;
-
       // ── Config ───────────────────────────────────────────────────────────────
       const API_BASE = "https://market.smallplum.xyz";
 
@@ -230,49 +227,36 @@
       }
 
       // ── API helpers ──────────────────────────────────────────────────────────
-      async function apiGetBookmarks() {
-        const res = await fetch(`${API_BASE}/api/mktobs/bookmark`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      }
-
-      async function apiCreateBookmark(name, url, note) {
-        const res = await UIAuth.apiFetch(`${API_BASE}/api/mktobs/bookmark`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, url, note: note || "" }),
-        });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          throw new Error(err.detail || `HTTP ${res.status}`);
-        }
-        return res.json();
-      }
-
-      async function apiUpdateBookmark(id, data) {
-        const res = await UIAuth.apiFetch(
-          `${API_BASE}/api/mktobs/bookmark/${encodeURIComponent(id)}`,
-          {
-            method: "PUT",
+      // Bookmarks belong to the signed-in member; the backend picks them by session.
+      async function api(path, method, data) {
+        const res = await UIAuth.sessionFetch(`${API_BASE}/api/mktobs/bookmark${path}`, {
+          method,
+          ...(data && {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(data),
-          },
-        );
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          throw new Error(err.detail || `HTTP ${res.status}`);
-        }
-        return res.json();
+          }),
+        });
+        if (res.ok) return res.json();
+        const info = await res.json().catch(() => ({}));
+        const text =
+          res.status === 401
+            ? "請先登入"
+            : typeof info.detail === "string"
+              ? info.detail
+              : `HTTP ${res.status}`;
+        throw Object.assign(new Error(text), { status: res.status });
       }
 
-      async function apiDeleteBookmark(id) {
-        const res = await UIAuth.apiFetch(
-          `${API_BASE}/api/mktobs/bookmark/${encodeURIComponent(id)}`,
-          {
-            method: "DELETE",
-          },
-        );
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const bookmarkPath = (id) => `/${encodeURIComponent(id)}`;
+
+      // "twse.com.tw" → "https://twse.com.tw"; null when it is not a web address.
+      function webUrl(text) {
+        const url = /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(text) ? text : `https://${text}`;
+        try {
+          return !/\s/.test(url) && /^https?:$/.test(new URL(url).protocol) ? url : null;
+        } catch {
+          return null;
+        }
       }
 
       // ── Form panel ───────────────────────────────────────────────────────────
@@ -291,8 +275,8 @@
         editingId = bm ? bmId(bm) : null;
         document.getElementById("form-panel").style.display = "block";
         document.getElementById("form-panel-title").textContent = bm
-          ? "編輯連結"
-          : "新增連結";
+          ? "編輯書籤"
+          : "新增書籤";
         document.getElementById("form-submit-btn").textContent = bm
           ? "儲存"
           : "新增";
@@ -324,17 +308,17 @@
         errDiv.style.display = "none";
 
         const name = nameInput.value.trim();
-        const url = urlInput.value.trim();
+        const url = webUrl(urlInput.value.trim());
         const note = noteInput.value.trim();
 
         if (!name) {
-          errDiv.textContent = "請輸入連結名稱";
+          errDiv.textContent = "請輸入書籤名稱";
           errDiv.style.display = "block";
           nameInput.focus();
           return;
         }
         if (!url) {
-          errDiv.textContent = "請輸入網址";
+          errDiv.textContent = "請輸入正確的網址，例如 https://www.twse.com.tw";
           errDiv.style.display = "block";
           urlInput.focus();
           return;
@@ -342,7 +326,7 @@
 
         try {
           if (editingId) {
-            await apiUpdateBookmark(editingId, { name, url, note });
+            await api(bookmarkPath(editingId), "PUT", { name, url, note });
             const bm = bookmarks.find((b) => bmId(b) === editingId);
             if (bm) {
               bm.name = name;
@@ -350,12 +334,8 @@
               bm.note = note;
             }
           } else {
-            const created = await apiCreateBookmark(name, url, note);
-            bookmarks.push(
-              created && created._id
-                ? created
-                : { _id: created?._id, name, url, note },
-            );
+            const created = await api("", "POST", { name, url, note });
+            bookmarks.push({ _id: created.inserted_id, name, url, note });
           }
           closeFormPanel();
           renderBookmarks();
@@ -372,7 +352,7 @@
         if (!confirm(`確定要刪除「${bm.name}」？此操作無法復原。`)) return;
 
         try {
-          await apiDeleteBookmark(id);
+          await api(bookmarkPath(id), "DELETE");
           bookmarks = bookmarks.filter((b) => bmId(b) !== id);
           renderBookmarks();
         } catch (e) {
@@ -399,8 +379,8 @@
           grid.style.display = "none";
           emptyState.style.display = "block";
           UIData.renderState(emptyState, "empty", {
-            title: "尚無常用連結",
-            hint: isManage ? "點擊右上方「＋ 新增連結」開始新增" : "",
+            title: "還沒有書籤",
+            hint: "點擊右上方「＋ 新增書籤」開始新增",
           });
           const hintEl = emptyState.querySelector(".empty-hint");
           if (hintEl) hintEl.id = "empty-hint";
@@ -416,12 +396,10 @@
             const note = bm.note
               ? `<div class="bookmark-note">${escHtml(bm.note)}</div>`
               : "";
-            const actions = isManage
-              ? `<div class="bookmark-actions">
+            const actions = `<div class="bookmark-actions">
                  <button class="btn-icon" title="編輯" onclick='openFormPanelById(${JSON.stringify(id)})'>${ICON_PENCIL}</button>
                  <button class="btn-icon" title="刪除" onclick='deleteBookmark(${JSON.stringify(id)})'>${ICON_TRASH}</button>
-               </div>`
-              : "";
+               </div>`;
             return `<div class="card bookmark-card">
             ${actions}
             <div class="bookmark-card-main">
@@ -456,42 +434,41 @@
         });
       });
 
-      let loadFailed = false;
-
       async function loadBookmarks() {
         const stateEl = document.getElementById("bookmark-state");
         const loadingEl = document.getElementById("loading-msg");
-        loadFailed = false;
+        const addBtn = document.getElementById("toggle-form-btn");
         stateEl.innerHTML = "";
         loadingEl.style.display = "";
+        addBtn.style.display = "none";
         document.getElementById("bookmark-grid").style.display = "none";
         document.getElementById("empty-state").style.display = "none";
         try {
-          bookmarks = await apiGetBookmarks();
+          if ((await UIAuth.me()) === null)
+            throw Object.assign(new Error("請先登入"), { status: 401 });
+          bookmarks = await api("", "GET");
         } catch (e) {
-          console.error("無法載入常用連結：", e.message);
-          bookmarks = [];
-          loadFailed = true;
-        }
-        if (loadFailed) {
           loadingEl.style.display = "none";
+          if (e.status === 401) {
+            stateEl.innerHTML = '<div class="card"></div>';
+            Account.gate(stateEl.firstChild, 401, {
+              name: "網頁書籤",
+              desc: "書籤存在你的帳號，只有你看得到。",
+            });
+            return;
+          }
+          console.error("無法載入網頁書籤：", e.message);
           UIData.renderState(stateEl, "error", {
             message: "資料載入失敗",
             onRetry: loadBookmarks,
           });
           return;
         }
+        addBtn.style.display = "inline-block";
         renderBookmarks();
       }
 
-      (async function init() {
-        isManage = await UIAuth.isAdmin();
-        if (isManage) {
-          document.getElementById("toggle-form-btn").style.display =
-            "inline-block";
-        }
-        await loadBookmarks();
-      })();
+      loadBookmarks();
     </script>
   </body>
 </html>
