@@ -56,7 +56,7 @@ test.describe("feedback", () => {
   });
 
   test("the header stays on one line with the wish button", async ({ page }, testInfo) => {
-    const widths = testInfo.project.name === "mobile" ? [320, 360, 390, 414] : [768, 900, 1000, 1100, 1280];
+    const widths = testInfo.project.name === "mobile" ? [320, 360, 390, 414] : [768, 900, 1000, 1100, 1160, 1280];
     for (const width of widths) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto("/fire.html");

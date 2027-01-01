@@ -71,7 +71,7 @@ test("rotation view: RRG, flows, sortable table, drilldown and return", async ({
   const shares = await page.locator(".rotation-table tbody tr td:nth-child(3)").allTextContents();
   const values = shares.slice(0, 5).map(parseFloat);
   expect(values).toEqual([...values].sort((a, b) => b - a));
-  await page.getByRole("button", { name: "產業", exact: true }).click();
+  await page.getByRole("group", { name: "分組" }).getByRole("button", { name: "產業", exact: true }).click();
   await expect(page).toHaveURL(/layer=industry/);
   const name = await page.locator(".rotation-table tbody tr:first-child .item-link").textContent();
   await page.locator(".rotation-table tbody tr:first-child .item-link").click();

@@ -13,11 +13,11 @@ test("NAV has 41 distinct pages grouped by purpose", () => {
   const hrefs = Shell.NAV.flatMap((g) => g.items.map((it) => it.href));
   assert.equal(hrefs.length, 41);
   assert.equal(new Set(hrefs).size, hrefs.length);
-  assert.deepEqual(Shell.NAV.map((g) => g.label), ["市場", "選股", "技術", "策略", "權證", "當沖", "工具"]);
+  assert.deepEqual(Shell.NAV.map((g) => g.label), ["市場", "產業", "選股", "策略", "權證", "回測", "我的", "工具"]);
   assert.equal(Shell.searchPages("熱門題材", Shell.NAV)[0].href, "heatmap");
   for (const [label, group] of Object.entries({
-    處置股: "策略", 處置策略: "策略", 布林選股: "選股", 布林回測: "策略",
-    玩股基本面: "選股", VCP型態: "技術", 區間波動率: "技術",
+    處置股: "策略", 處置策略: "策略", 布林選股: "選股", 布林回測: "回測", 研究文章: "產業", 自選股: "我的",
+    玩股基本面: "選股", VCP型態: "策略", 區間波動率: "策略", 當沖策略: "策略", 當沖計算機: "工具",
   })) {
     assert.equal(Shell.searchPages(label, Shell.NAV)[0].group, group, label);
   }
@@ -96,31 +96,35 @@ test("mount is exported as a function (no-op outside the browser)", () => {
 test("applyNavOrder: reorders groups and items, ignores unknowns, keeps the rest", () => {
   const order = {
     groups: [
-      { label: "技術", items: ["vcp", "nope", "punish", "gap"] },
+      { label: "策略", items: ["vcp", "nope", "punish", "gap"] },
       { label: "不存在", items: ["x"] },
-      { label: "當沖", items: [] },
+      { label: "回測", items: [] },
     ],
   };
   const nav = Shell.applyNavOrder(Shell.NAV, order);
-  assert.deepEqual(nav.map((g) => g.label), ["技術", "當沖", "市場", "選股", "策略", "權證", "工具"]);
+  assert.deepEqual(nav.map((g) => g.label), ["策略", "回測", "市場", "產業", "選股", "權證", "我的", "工具"]);
   const hrefs = nav[0].items.map((i) => i.href);
-  assert.deepEqual(hrefs.slice(0, 3), ["vcp", "gap", "tech-signals"]);
-  assert.equal(hrefs.length, 6);
+  assert.deepEqual(hrefs.slice(0, 3), ["vcp", "gap", "volume-candle"]);
+  assert.equal(hrefs.length, 10);
   // Pages never move between groups and nothing is lost.
   assert.equal(nav.reduce((n, g) => n + g.items.length, 0), 41);
   // The default NAV is untouched.
   assert.equal(Shell.NAV[0].label, "市場");
-  assert.equal(Shell.NAV[2].items[0].href, "tech-signals");
+  assert.equal(Shell.NAV[3].items[0].href, "volume-candle");
 });
 
-test("old default order adopts the new groups and retains saved ranks and hidden pages", () => {
-  const groups = ["市場", "策略", "權證", "選股", "工具", "當沖"].map((label) => ({ label, items: [] }));
-  groups[1].items = ["bollinger", "punish", "vcp", "disposal"];
-  const nav = Shell.applyNavOrder(Shell.NAV, { groups, hidden: ["vcp", "dashboard"] });
-  assert.deepEqual(nav.map((g) => g.label), Shell.NAV.map((g) => g.label));
-  assert.deepEqual(nav.find((g) => g.label === "策略").items.slice(0, 2).map((it) => it.href), ["bollinger", "disposal"]);
-  assert.deepEqual(Shell.navToOrder(nav).hidden, ["vcp", "dashboard"]);
-  assert.deepEqual(Shell.navToOrder(Shell.visibleNav(nav)).groups.flatMap((g) => g.items).length, 39);
+test("an order saved for the earlier menu gives way to the new one; hidden pages stay hidden", () => {
+  const item = (label, ...items) => ({ label, items });
+  for (const groups of [
+    [item("市場", "./", "econ-calendar", "heatmap"), item("選股", "capital"), item("策略", "gap"), item("策略", "surge", "momentum"), item("權證"), item("當沖"), item("工具", "fire")],
+    [item("市場"), item("策略", "vcp", "disposal"), item("權證"), item("選股"), item("工具"), item("當沖")],
+  ]) {
+    const nav = Shell.applyNavOrder(Shell.NAV, { groups, hidden: ["vcp", "dashboard"] });
+    const out = Shell.navToOrder(nav);
+    assert.deepEqual(out.groups, Shell.navToOrder(Shell.NAV).groups);
+    assert.deepEqual(out.hidden, ["vcp", "dashboard"]);
+    assert.equal(Shell.visibleNav(nav).flatMap((g) => g.items).length, 39);
+  }
 });
 
 test("applyNavOrder: empty, missing or malformed order returns the default", () => {
@@ -147,7 +151,7 @@ test("applyNavOrder marks hidden pages; visibleNav drops them and emptied groups
   const tools = Shell.NAV.find((g) => g.label === "工具");
   const order = { groups: [], hidden: ["vcp", "nope", ...tools.items.map((it) => it.href)] };
   const nav = Shell.applyNavOrder(Shell.NAV, order);
-  assert.equal(nav.find((g) => g.label === "技術").items.find((it) => it.href === "vcp").hidden, true);
+  assert.equal(nav.find((g) => g.label === "策略").items.find((it) => it.href === "vcp").hidden, true);
   assert.equal(Shell.NAV.flatMap((g) => g.items).some((it) => it.hidden), false, "NAV itself is untouched");
   const vis = Shell.visibleNav(nav);
   assert.equal(vis.some((g) => g.label === "工具"), false);
@@ -159,8 +163,8 @@ test("applyNavOrder marks hidden pages; visibleNav drops them and emptied groups
 });
 
 test("hidden pages keep their place in a saved order", () => {
-  const order = { groups: [{ label: "技術", items: ["vcp", "gap"] }], hidden: ["gap"] };
-  const g = Shell.applyNavOrder(Shell.NAV, order).find((x) => x.label === "技術");
+  const order = { groups: [{ label: "策略", items: ["vcp", "gap"] }], hidden: ["gap"] };
+  const g = Shell.applyNavOrder(Shell.NAV, order).find((x) => x.label === "策略");
   assert.deepEqual(g.items.slice(0, 2).map((it) => [it.href, !!it.hidden]), [["vcp", false], ["gap", true]]);
 });
 
